@@ -36,7 +36,8 @@ export async function POST(req: Request) {
 
   await audit(viewer.id, clientId, "assistant.question", { chars: clean[clean.length - 1].text.length });
 
-  const anthropic = new Anthropic(); // reads ANTHROPIC_API_KEY on the server only
+  // Server only. Accepts the name as typed in Vercel ("Anthropic_API_Key") or the usual ANTHROPIC_API_KEY.
+  const anthropic = new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY || process.env.Anthropic_API_Key });
   const today = new Date().toISOString().slice(0, 10);
 
   const stream = anthropic.beta.messages.stream({
