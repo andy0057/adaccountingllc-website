@@ -119,3 +119,13 @@ end $$;
 drop trigger if exists on_auth_user_created on auth.users;
 create trigger on_auth_user_created after insert on auth.users
   for each row execute function public.handle_new_user();
+
+-- Table permissions. Newer Supabase projects don't grant these automatically;
+-- row-level security above still decides which rows each person sees.
+grant usage on schema public to authenticated, service_role;
+grant select on public.profiles, public.clients, public.client_members, public.book_records to authenticated;
+grant insert on public.audit_log to authenticated;
+grant usage, select on sequence public.audit_log_id_seq to authenticated;
+grant all on all tables in schema public to service_role;
+grant all on all sequences in schema public to service_role;
+grant execute on function public.mfa_ok(), public.is_admin(), public.is_member(uuid) to authenticated, service_role;
