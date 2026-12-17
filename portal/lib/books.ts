@@ -78,7 +78,7 @@ export function summarize(book: Book, year: number): YearSummary {
 
 const COLUMNS: Record<Collection, [string, string][]> = {
   entries: [["date", "date"], ["type", "type"], ["amountCents", "amount"], ["category", "category"], ["party", "vendor/customer"], ["description", "description"], ["method", "paid with"], ["receiptId", "receipt"], ["notes", "notes"]],
-  invoices: [["date", "date"], ["number", "invoice #"], ["billTo", "bill to"], ["totalCents", "total"], ["status", "status"], ["dueDate", "due"], ["paidDate", "paid on"]],
+  invoices: [["date", "date"], ["number", "invoice #"], ["billTo", "bill to"], ["job", "job"], ["totalCents", "total"], ["status", "status"], ["dueDate", "due"], ["paidDate", "paid on"], ["notes", "notes"]],
   materials: [["date", "date"], ["job", "job"], ["item", "item"], ["vendor", "vendor"], ["amountCents", "amount"]],
   labor: [["date", "date"], ["subName", "subcontractor"], ["job", "job"], ["amountCents", "amount"], ["method", "paid with"]],
   subs: [["name", "name"], ["w9", "W-9 on file"], ["tin", "has TIN"], ["address", "address"]],
@@ -101,6 +101,57 @@ function cell(key: string, v: unknown): string {
   return str(v).replace(/[\t\n\r]+/g, " ").slice(0, 200);
 }
 
+// Exact totals worked out here, so the assistant reads sums instead of adding
+// long columns itself (models can slip when adding dozens of numbers).
+function totalsAsText(book: Book): string[] {
+  type Acc = { cents: number; n: number };
+  const add = (m: Map<string, Acc>, k: string, cents: number) => {
+    const a = m.get(k) ?? { cents: 0, n: 0 }; a.cents += cents; a.n++; m.set(k, a);
+  };
+  const fmt = (a: Acc) => `${(a.cents / 100).toFixed(2)}\t${a.n}`;
+  const byPeriod = new Map<string, Acc>(); // "2026-07|expense|Fuel", "2026-Q3|expense|*", ...
+  const missing = new Map<string, Acc>();
+  for (const e of book.data.entries) {
+    const d = str(e.date); if (d.length < 7) continue;
+    const t = e.type === "income" ? "income" : "expense";
+    const cat = str(e.category) || "Uncategorized";
+    const cents = num(e.amountCents);
+    const y = d.slice(0, 4), m = d.slice(0, 7), q = `${y}-Q${Math.floor((Number(d.slice(5, 7)) - 1) / 3) + 1}`;
+    for (const p of [m, q, y]) { add(byPeriod, `${p}|${t}|${cat}`, cents); add(byPeriod, `${p}|${t}|ALL`, cents); }
+    if (t === "expense" && !e.receiptId && !e.imported) for (const p of [m, q, y]) add(missing, p, cents);
+  }
+  const order = (k: string) => {
+    const [p, t, c] = k.split("|");
+    const rank = p.length === 4 ? `${p}-Z` : p.includes("Q") ? `${p.slice(0, 4)}-${String((Number(p.slice(6)) * 3)).padStart(2, "0")}Z` : p;
+    return `${rank}|${t}|${c === "ALL" ? "~" : c}`;
+  };
+  const out: string[] = [
+    "", "## Totals worked out by the portal (exact)",
+    "These are added up from the entries above by the portal itself. Use them for any total by month, quarter or year, by type or category, instead of adding the entries yourself. 'ALL' is the total of every category. Quarters: Q1 = Jan-Mar, Q2 = Apr-Jun, Q3 = Jul-Sep, Q4 = Oct-Dec.",
+    "period\ttype\tcategory\ttotal\tentries",
+  ];
+  for (const k of [...byPeriod.keys()].sort((a, b) => order(a).localeCompare(order(b)))) {
+    const [p, t, c] = k.split("|");
+    out.push(`${p}\t${t}\t${c}\t${fmt(byPeriod.get(k)!)}`);
+  }
+  if (missing.size) {
+    out.push("", "### Expenses missing receipts, totals", "period\ttotal\tentries");
+    for (const k of [...missing.keys()].sort((a, b) => order(`${a}||`).localeCompare(order(`${b}||`)))) out.push(`${k}\t${fmt(missing.get(k)!)}`);
+  }
+  if (book.data.invoices.length) {
+    const inv = new Map<string, Acc>();
+    for (const i of book.data.invoices) {
+      const y = str(i.date).slice(0, 4); const cents = num(i.totalCents);
+      add(inv, `${y}|status|${str(i.status) || "unknown"}`, cents);
+      add(inv, `${y}|job|${str(i.job) || "no job listed"}`, cents);
+      add(inv, `${y}|ALL|ALL`, cents);
+    }
+    out.push("", "### Invoice totals by year (by invoice date)", "year\tgrouped by\tname\ttotal\tinvoices");
+    for (const k of [...inv.keys()].sort()) { const [y, g, n] = k.split("|"); out.push(`${y}\t${g}\t${n}\t${fmt(inv.get(k)!)}`); }
+  }
+  return out;
+}
+
 export function bookAsText(book: Book): string {
   const c = book.client;
   const s = (c.settings ?? {}) as Record<string, unknown>;
@@ -119,5 +170,6 @@ export function bookAsText(book: Book): string {
     lines.push("", `## ${TITLES[col]} (${rows.length} rows)`, cols.map(([, h]) => h).join("\t"));
     for (const r of rows) lines.push(cols.map(([k]) => (k === "receiptId" && r.type === "income" ? "" : cell(k, r[k]))).join("\t"));
   }
+  lines.push(...totalsAsText(book));
   return lines.join("\n");
 }
