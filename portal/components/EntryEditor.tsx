@@ -2,6 +2,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import type { Book, Rec } from "@/lib/books";
+import { browserClient } from "@/lib/supabase/browser";
 
 const METHODS = ["Card", "Cash", "Check", "Bank transfer", "Other"];
 const s = (v: unknown) => (v == null ? "" : String(v));
@@ -20,6 +21,7 @@ export default function EntryEditor({ book, entry, onClose }: { book: Book; entr
     hasReceipt: !!entry?.receiptId,
   });
   const [busy, setBusy] = useState(false);
+  const [file, setFile] = useState<File | null>(null);
   const [error, setError] = useState("");
   const list = cats[type] ?? [];
   const options = [...list, ...(f.category && !list.includes(f.category) ? [f.category] : []), ...(list.includes("Uncategorized") ? [] : ["Uncategorized"])];
@@ -32,8 +34,12 @@ export default function EntryEditor({ book, entry, onClose }: { book: Book; entr
       body: JSON.stringify({ action, clientId: book.client.id, id: entry?.id, entry: { ...f, type } }),
     });
     const out = await r.json().catch(() => ({ error: "Something went wrong." }));
+    if (!r.ok) { setBusy(false); setError(out.error || "Something went wrong."); return; }
+    if (file && action !== "delete" && type === "expense") {
+      const problem = await uploadReceipt(book.client.id, out.id ?? entry?.id, file);
+      if (problem) { setBusy(false); setError(`The transaction was saved, but the receipt wasn't: ${problem}`); router.refresh(); return; }
+    }
     setBusy(false);
-    if (!r.ok) { setError(out.error || "Something went wrong."); return; }
     onClose();
     router.refresh();
   }
@@ -58,7 +64,13 @@ export default function EntryEditor({ book, entry, onClose }: { book: Book; entr
           {[...METHODS, ...(METHODS.includes(f.method) ? [] : [f.method])].map((m) => <option key={m}>{m}</option>)}
         </select></label>
       </div>
-      {type === "expense" && <label className="row"><input type="checkbox" checked={f.hasReceipt} onChange={(e) => setF({ ...f, hasReceipt: e.target.checked })} /> I have a receipt for this</label>}
+      {type === "expense" && <div className="stack" style={{ gap: 6 }}>
+        <label>Receipt photo or PDF (optional, up to 10 MB)
+          <input type="file" accept="image/*,application/pdf" capture="environment" onChange={(e) => setFile(e.target.files?.[0] ?? null)} />
+        </label>
+        {entry?.receiptFile ? <a href={`/api/receipts?client=${book.client.id}&entry=${entry.id}`} target="_blank" rel="noopener">View the receipt on file</a> : null}
+        {!file && !entry?.receiptFile && <label className="row"><input type="checkbox" checked={f.hasReceipt} onChange={(e) => setF({ ...f, hasReceipt: e.target.checked })} /> I have a paper receipt for this</label>}
+      </div>}
       <label>Note for AD Accounting (optional)<input value={f.notes} onChange={set("notes")} maxLength={500} /></label>
       {error && <p style={{ color: "var(--warn)", margin: 0 }}>{error}</p>}
       <div className="row">
@@ -70,4 +82,16 @@ export default function EntryEditor({ book, entry, onClose }: { book: Book; entr
       <p className="note" style={{ margin: 0 }}>AD Accounting sees every addition and change you make.</p>
     </div>
   );
+}
+
+/** Sends a receipt straight to private storage with a one-time link, then attaches it. Returns a problem, or "". */
+async function uploadReceipt(clientId: string, entryId: string, file: File): Promise<string> {
+  const post = (body: unknown) => fetch("/api/receipts", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) })
+    .then(async (r) => ({ ok: r.ok, ...(await r.json().catch(() => ({}))) }) as { ok: boolean; error?: string; path?: string; token?: string });
+  const start = await post({ step: "start", clientId, entryId, type: file.type, size: file.size });
+  if (!start.ok || !start.path || !start.token) return start.error || "upload couldn't start";
+  const { error } = await browserClient().storage.from("receipts").uploadToSignedUrl(start.path, start.token, file, { contentType: file.type });
+  if (error) return error.message;
+  const done = await post({ step: "done", clientId, entryId, path: start.path });
+  return done.ok ? "" : done.error || "couldn't attach it";
 }

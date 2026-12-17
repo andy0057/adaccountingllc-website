@@ -43,7 +43,9 @@ export async function POST(req: Request) {
       const name = String(b.client?.name ?? key).trim();
       if (!key || !name) continue;
       const c = b.client ?? {};
-      const settings = Object.fromEntries(Object.entries(c).filter(([k]) => !["name", "entityType", "id"].includes(k)));
+      const settings: Record<string, unknown> = Object.fromEntries(Object.entries(c).filter(([k]) => !["name", "entityType"].includes(k)));
+      if (typeof (b as { url?: unknown }).url === "string") settings.url = (b as { url?: string }).url;
+      if (typeof (b as { lastChange?: unknown }).lastChange === "number") settings.lastChange = (b as { lastChange?: number }).lastChange;
       const { data: row, error } = await sb.from("clients").upsert({
         book_key: key, name, entity_type: (c.entityType as string) || null, settings,
         is_sample: isSampleKey(key), synced_at: new Date(b.syncedAt || Date.now()).toISOString(),

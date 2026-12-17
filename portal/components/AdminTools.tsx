@@ -43,6 +43,7 @@ export default function AdminTools({ clients }: { clients: Client[] }) {
         <h2>Import books</h2>
         <p className="note" style={{ margin: 0 }}>Choose a synced-clients .json bundle from your Client Books app. Each book in it replaces that business&apos;s books here.</p>
         <input type="file" accept=".json,application/json" disabled={busy} onChange={(e) => onFile(e.target.files?.[0])} />
+        <p className="note" style={{ margin: 0 }}>Backup: <a href="/api/export">download every business&apos;s books</a> as one file in the same Client Books format.</p>
       </section>
       <section className="panel pad stack">
         <h2>Give someone access</h2>
@@ -62,7 +63,7 @@ export default function AdminTools({ clients }: { clients: Client[] }) {
               <button className="btn small" disabled={busy} onClick={() => run({ action: "revoke", clientId: c.id, userId: p.userId })}>Remove</button></div>) : <span className="muted">No one yet</span>}</td>
             <td className="num">{c.records}</td>
             <td className="l">{c.synced?.slice(0, 10) ?? ""}</td>
-            <td><div className="row" style={{ justifyContent: "flex-end" }}><a className="btn small" href={`/?client=${c.id}`}>View books</a><button className="btn small" disabled={busy} onClick={() => { if (confirm(`Delete ${c.name} and all its records from the portal? This can't be undone.`)) run({ action: "deleteClient", clientId: c.id }); }}>Delete</button></div></td>
+            <td><div className="row" style={{ justifyContent: "flex-end" }}><a className="btn small" href={`/?client=${c.id}`}>View books</a><a className="btn small" href={`/api/export?client=${c.id}`} title="Download in Client Books format">Download</a><button className="btn small" disabled={busy} onClick={() => { if (confirm(`Delete ${c.name} and all its records from the portal? This can't be undone.`)) run({ action: "deleteClient", clientId: c.id }); }}>Delete</button></div></td>
           </tr>)}
           {!clients.length && <tr><td colSpan={5} className="muted">No businesses yet. Import a books bundle above.</td></tr>}</tbody>
         </table>

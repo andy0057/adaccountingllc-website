@@ -1,5 +1,6 @@
 // Checking a transaction typed into the portal before it's saved.
 import type { Rec } from "./books";
+import { checkDate } from "./records";
 
 export type EntryInput = {
   date?: unknown; type?: unknown; amount?: unknown; category?: unknown; party?: unknown;
@@ -13,11 +14,8 @@ export const EDITABLE = ["date", "type", "amountCents", "category", "party", "de
 
 export function cleanEntry(input: EntryInput, categories: { income?: string[]; expense?: string[] } | undefined, existing?: Rec):
   { ok: true; fields: Record<string, unknown> } | { ok: false; error: string } {
-  const date = text(input.date, 10);
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || isNaN(Date.parse(date + "T00:00:00Z")))
-    return { ok: false, error: "Enter a real date." };
-  const year = Number(date.slice(0, 4));
-  if (year < 2000 || year > new Date().getFullYear() + 1) return { ok: false, error: "That date looks off." };
+  const date = checkDate(input.date);
+  if (!date) return { ok: false, error: "Enter a real date." };
   const type = input.type === "income" ? "income" : input.type === "expense" ? "expense" : "";
   if (!type) return { ok: false, error: "Choose income or expense." };
   const amt = text(String(input.amount ?? ""), 20).replace(/[$,\s]/g, "");
