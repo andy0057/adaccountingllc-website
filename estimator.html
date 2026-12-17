@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>2026 Tax Estimator | AD Accounting LLC</title>
+<meta name="description" content="Free 2026 federal tax refund estimator from AD Accounting LLC in Liberty, Kentucky. Runs in your browser; nothing is saved.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600&family=Space+Grotesk:wght@500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<header><div class="wrap">
+  <a class="logo" href="/" aria-label="AD Accounting LLC home"><img src="/logo.png" alt=""><span>AD Accounting LLC</span></a>
+  <nav><a href="/#services">Services</a><a href="/#upload">Upload documents</a><a href="/estimator">Tax estimator</a><a href="/book">Book appointment</a><a href="/#contact">Contact</a><a href="/#login">Client login</a></nav>
+</div></header>
+
+<main>
+<section id="estimator" class="band page"><div class="wrap">
+  <h1>2026 federal tax estimator</h1>
+  <p class="soft">Get a rough idea of your refund or balance due for the 2026 tax year (the return you file in early 2027). What you type stays on your device: nothing is sent to us or saved.</p>
+  <div class="est">
+    <form id="estf" autocomplete="off">
+      <label for="fs">Filing status</label>
+      <select id="fs">
+        <option value="s">Single</option>
+        <option value="mfj">Married filing jointly</option>
+        <option value="mfs">Married filing separately</option>
+        <option value="hoh">Head of household</option>
+      </select>
+      <label for="wg">Wages <small>W-2 box 1, all jobs (both spouses if filing jointly)</small></label>
+      <input id="wg" inputmode="decimal" placeholder="0">
+      <label for="oi">Other taxable income <small>Interest, unemployment, retirement distributions, etc.</small></label>
+      <input id="oi" inputmode="decimal" placeholder="0">
+      <label for="wh">Federal tax withheld <small>W-2 box 2 and 1099s, plus any estimated payments</small></label>
+      <input id="wh" inputmode="decimal" placeholder="0">
+      <label for="kids">Children under 17 <small>With Social Security numbers, living with you</small></label>
+      <input id="kids" inputmode="numeric" placeholder="0">
+    </form>
+    <div class="out" aria-live="polite">
+      <div id="lbl">Estimated refund</div>
+      <div class="big" id="res">$0</div>
+      <ul class="rows" id="rows"></ul>
+      <a class="btn hot" href="/book" style="width:100%">Book an appointment for an exact figure</a>
+      <p class="disc"><b>Estimate only, not tax advice.</b> Uses 2026 IRS tax brackets, the standard deduction and the child tax credit. It does not include self-employment tax, itemized deductions, education or earned income credits, the new deductions for tips, overtime or seniors, state taxes, or other items that may apply to you. Your actual result may differ.</p>
+    </div>
+  </div>
+</div></section>
+</main>
+
+<footer><div class="wrap">
+  <span>© 2026 AD Accounting LLC</span>
+  <span>2508 Dry Ridge Rd, Liberty, KY 42539 · (606) 303-9091 · Fax (606) 669-2383</span>
+</div></footer>
+
+<script>
+{
+const T={s:{sd:16100,b:[12400,50400,105700,201775,256225,640600],ph:200000},
+mfj:{sd:32200,b:[24800,100800,211400,403550,512450,768700],ph:400000},
+mfs:{sd:16100,b:[12400,50400,105700,201775,256225,384350],ph:200000},
+hoh:{sd:24150,b:[17700,67450,105700,201750,256200,640600],ph:200000}};
+const R=[.10,.12,.22,.24,.32,.35,.37];
+const $=i=>document.getElementById(i);
+const num=i=>{const v=parseFloat(($(i).value||'').replace(/[^0-9.]/g,''));return isFinite(v)?v:0};
+const fmt=n=>'$'+Math.round(Math.abs(n)).toLocaleString('en-US');
+function tax(ti,b){let t=0,lo=0;for(let i=0;i<R.length;i++){const hi=i<b.length?b[i]:Infinity;if(ti>lo)t+=(Math.min(ti,hi)-lo)*R[i];lo=hi}return t}
+function calc(){
+ const f=T[$('fs').value],w=num('wg'),o=num('oi'),wh=num('wh'),k=Math.floor(num('kids'));
+ const agi=w+o,ti=Math.max(0,agi-f.sd),t=tax(ti,f.b);
+ let ctc=2200*k;ctc=Math.max(0,ctc-Math.ceil(Math.max(0,agi-f.ph)/1000)*50);
+ const nonref=Math.min(ctc,t),actc=Math.min(ctc-nonref,1700*k,Math.max(0,.15*(w-2500)));
+ const owed=t-nonref,bal=wh+actc-owed;
+ $('lbl').textContent=bal>=0?'Estimated refund':'Estimated amount you owe';
+ $('res').textContent=fmt(bal);$('res').className='big '+(bal>=0?'refund':'owe');
+ $('rows').innerHTML=[['Total income',agi],['Standard deduction',-Math.min(f.sd,agi)],['Taxable income',ti],['Tax before credits',t],['Child tax credit',-(nonref+actc)],['Tax withheld and paid',wh]].map(([a,b])=>`<li><span>${a}</span><b>${b<0?'−':''}${fmt(b)}</b></li>`).join('');
+}
+$('estf').addEventListener('input',calc);$('estf').addEventListener('submit',e=>e.preventDefault());calc();
+}
+</script>
+</body>
+</html>
