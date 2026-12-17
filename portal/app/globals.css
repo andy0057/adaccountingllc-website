@@ -26,7 +26,7 @@ h1 { font-size: 24px } h2 { font-size: 20px } h3 { font-size: 16px }
 .panel { background: var(--surface); border: 1px solid var(--line); border-radius: 10px }
 .pad { padding: 16px }
 .card-center { max-width: 420px; margin: 8vh auto; padding: 28px; display: grid; gap: 14px }
-.card-center img { height: 56px; justify-self: center }
+.card-center > img:first-child { height: 56px; justify-self: center }
 .field { display: grid; gap: 4px } .field span { font-size: 13px; font-weight: 600; color: var(--muted) }
 .error { color: var(--expense); font-size: 14px }
 .banner { background: var(--warn-soft); border-radius: 8px; padding: 10px 14px; font-size: 14px }
@@ -56,5 +56,5 @@ tabs, .tabs { display: flex; gap: 4px; overflow-x: auto; border-bottom: 1px soli
 .msg.assistant { background: #eef1f5 }
 .chat form { display: flex; gap: 8px; padding: 10px; border-top: 1px solid var(--line) }
 .chat textarea { flex: 1; resize: none }
-.qr { justify-self: center; background: #fff; padding: 8px; border-radius: 8px }
+.card-center img.qr { width: 220px; height: 220px; justify-self: center; background: #fff; padding: 10px; border-radius: 8px; image-rendering: pixelated }
 .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center }

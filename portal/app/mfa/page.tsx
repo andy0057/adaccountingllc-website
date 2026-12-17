@@ -45,7 +45,7 @@ export default function Mfa() {
       {!ready && !error && <p>Loading…</p>}
       {qr && <>
         <p className="note">To protect your financial records, the portal asks for a code from an authenticator app each time you sign in. Open your app (for example Google Authenticator or Microsoft Authenticator), add an account, and scan this code.</p>
-        <img className="qr" src={qr} alt="QR code for your authenticator app" width={180} height={180} />
+        <img className="qr" src={qr} alt="QR code for your authenticator app" width={220} height={220} />
         <p className="note">Can't scan? Enter this key in the app instead: <span className="num">{secret}</span></p>
       </>}
       {ready && <label className="field"><span>6-digit code from your app</span>
