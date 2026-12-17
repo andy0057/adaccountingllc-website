@@ -45,7 +45,7 @@ export default async function Admin() {
               <td className="num">{String(r.at).slice(0, 16).replace("T", " ")}</td>
               <td className="l">{emailOf.get(r.user_id) ?? "—"}</td>
               <td className="l">{nameOf.get(r.client_id) ?? "—"}</td>
-              <td className="l">{r.action}</td>
+              <td className="l">{r.action}{r.action === "assistant.answer" && r.detail ? <span className="note"> · {String(r.detail.model ?? "").replace("claude-", "")} · ${Number(r.detail.cost ?? 0).toFixed(3)} · {r.detail.cacheRead ? `cached ${r.detail.cacheRead}` : `cache saved ${r.detail.cacheWrite ?? 0}`}</span> : null}</td>
             </tr>)}</tbody>
           </table></div>
         </section>

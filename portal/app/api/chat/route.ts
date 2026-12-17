@@ -7,7 +7,13 @@ import { ASSISTANT_INSTRUCTIONS } from "@/lib/assistant";
 export const runtime = "nodejs";
 export const maxDuration = 300;
 
-const MODEL = process.env.ANTHROPIC_MODEL || "claude-opus-5-5";
+const MODEL = process.env.ANTHROPIC_MODEL || "claude-sonnet-5-5";
+
+// Dollars per million tokens: [input, cache write (5 min), cache read, output].
+const PRICES: Record<string, [number, number, number, number]> = {
+  "claude-sonnet-5-5": [2, 2.5, 0.1, 10],
+  "claude-opus-5-5": [4, 5, 0.2, 20],
+};
 const MAX_TURNS = 30;
 const MAX_CHARS = 4000;
 
@@ -66,6 +72,20 @@ export async function POST(req: Request) {
             controller.enqueue(encoder.encode(event.delta.text));
         }
         const final = await stream.finalMessage();
+        // Record what each answer used and cost, so it shows on the Admin activity log.
+        const u = final.usage;
+        const used = final.model || MODEL;
+        const p = PRICES[used] ?? PRICES[MODEL];
+        const tokens = {
+          input: u.input_tokens ?? 0,
+          cacheWrite: u.cache_creation_input_tokens ?? 0,
+          cacheRead: u.cache_read_input_tokens ?? 0,
+          output: u.output_tokens ?? 0,
+        };
+        const dollars = p ? (tokens.input * p[0] + tokens.cacheWrite * p[1] + tokens.cacheRead * p[2] + tokens.output * p[3]) / 1e6 : null;
+        await audit(viewer.id, clientId, "assistant.answer", {
+          model: used, ...tokens, cost: dollars === null ? null : Math.round(dollars * 10000) / 10000,
+        }).catch(() => {});
         if (final.stop_reason === "refusal")
           controller.enqueue(encoder.encode("\n\nI can't help with that one. Please contact AD Accounting directly."));
         else if (final.stop_reason === "max_tokens")
