@@ -4,7 +4,7 @@ import { groupRecords, type Book, type ClientRow } from "./books";
 
 /** Loads one client's books with the given client. With a user client, row-level security applies. */
 export async function loadBook(sb: SupabaseClient, clientId: string): Promise<Book | null> {
-  const { data: client } = await sb.from("clients").select("id,name,entity_type,settings,is_sample,synced_at").eq("id", clientId).maybeSingle();
+  const { data: client } = await sb.from("clients").select("*").eq("id", clientId).maybeSingle();
   if (!client) return null;
   const rows: { collection: string; id: string; record: Record<string, unknown> }[] = [];
   for (let from = 0; ; from += 1000) {

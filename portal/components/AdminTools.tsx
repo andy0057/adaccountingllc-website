@@ -1,7 +1,7 @@
 "use client";
 import { useState } from "react";
 
-type Client = { id: string; name: string; key: string | null; sample: boolean; synced: string | null; records: number; people: { userId: string; email: string }[] };
+type Client = { id: string; name: string; key: string | null; sample: boolean; synced: string | null; locked?: string | null; records: number; people: { userId: string; email: string }[] };
 
 async function call(body: unknown) {
   const res = await fetch("/api/admin", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
@@ -56,16 +56,18 @@ export default function AdminTools({ clients }: { clients: Client[] }) {
       </section>
       <section className="panel scroll">
         <table>
-          <thead><tr><th>Business</th><th className="l">Who can see it</th><th>Records</th><th className="l">Updated</th><th></th></tr></thead>
+          <thead><tr><th>Business</th><th className="l">Who can see it</th><th>Records</th><th className="l">Updated</th><th className="l">Closed through</th><th></th></tr></thead>
           <tbody>{clients.map((c) => <tr key={c.id}>
             <td><a href={`/?client=${c.id}`}>{c.name}</a>{c.sample && <div className="note">sample · {c.key}</div>}</td>
             <td className="l">{c.people.length ? c.people.map((p) => <div key={p.userId} className="row">{p.email}
               <button className="btn small" disabled={busy} onClick={() => run({ action: "revoke", clientId: c.id, userId: p.userId })}>Remove</button></div>) : <span className="muted">No one yet</span>}</td>
             <td className="num">{c.records}</td>
             <td className="l">{c.synced?.slice(0, 10) ?? ""}</td>
+            <td className="l"><input type="date" aria-label={`Books closed through, ${c.name}`} defaultValue={c.locked ?? ""} disabled={busy}
+              title="Clients can't change anything dated on or before this date" onChange={(e) => run({ action: "lock", clientId: c.id, date: e.target.value })} /></td>
             <td><div className="row" style={{ justifyContent: "flex-end" }}><a className="btn small" href={`/?client=${c.id}`}>View books</a><a className="btn small" href={`/api/export?client=${c.id}`} title="Download in Client Books format">Download</a><button className="btn small" disabled={busy} onClick={() => { if (confirm(`Delete ${c.name} and all its records from the portal? This can't be undone.`)) run({ action: "deleteClient", clientId: c.id }); }}>Delete</button></div></td>
           </tr>)}
-          {!clients.length && <tr><td colSpan={5} className="muted">No businesses yet. Import a books bundle above.</td></tr>}</tbody>
+          {!clients.length && <tr><td colSpan={6} className="muted">No businesses yet. Import a books bundle above.</td></tr>}</tbody>
         </table>
       </section>
     </>

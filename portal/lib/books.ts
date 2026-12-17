@@ -7,7 +7,7 @@ export const COLLECTIONS: Collection[] = ["entries", "invoices", "materials", "l
 
 export type ClientRow = {
   id: string; name: string; entity_type: string | null; settings: Record<string, unknown>;
-  is_sample: boolean; synced_at: string | null;
+  is_sample: boolean; synced_at: string | null; locked_through?: string | null;
 };
 export type Book = { client: ClientRow; data: Record<Collection, Rec[]> };
 

@@ -13,7 +13,7 @@ export default async function Admin() {
   if (!viewer.isAdmin) redirect("/");
   const sb = serviceClient();
   const [{ data: clients }, { data: members }, { data: profiles }, { data: log }, { data: changes, error: changesError }] = await Promise.all([
-    sb.from("clients").select("id,name,book_key,is_sample,synced_at").order("name"),
+    sb.from("clients").select("*").order("name"),
     sb.from("client_members").select("client_id,user_id"),
     sb.from("profiles").select("user_id,email,is_admin"),
     sb.from("audit_log").select("id,at,user_id,client_id,action,detail").order("at", { ascending: false }).limit(100),
@@ -35,7 +35,7 @@ export default async function Admin() {
         {!realDataAllowed() && <div className="banner">Test mode: only sample books and your test email addresses are allowed. Real clients stay off until you approve go-live.</div>}
         <AdminTools
           clients={(clients ?? []).map((c) => ({
-            id: c.id, name: c.name, key: c.book_key, sample: c.is_sample, synced: c.synced_at, records: counts.get(c.id) ?? 0,
+            id: c.id, name: c.name, key: c.book_key, sample: c.is_sample, synced: c.synced_at, locked: c.locked_through ?? null, records: counts.get(c.id) ?? 0,
             people: (members ?? []).filter((m) => m.client_id === c.id).map((m) => ({ userId: m.user_id, email: emailOf.get(m.user_id) ?? "?" })),
           }))}
         />

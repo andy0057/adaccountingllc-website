@@ -1,6 +1,7 @@
 "use client";
 import { useMemo, useState } from "react";
 import EntryEditor from "./EntryEditor";
+import ReportsView from "./ReportsView";
 import RecordEditor, { type EditableCollection } from "./RecordEditor";
 import { summarize, yearsIn, dollars, ENTITY_LABEL, type Book, type Collection, type Rec } from "@/lib/books";
 
@@ -42,7 +43,7 @@ export default function BooksView({ book, canEdit = false }: { book: Book; canEd
   const [filter, setFilter] = useState("");
   const sum = useMemo(() => summarize(book, year), [book, year]);
   const inYear = (list: Rec[]) => list.filter((r) => s(r.date).startsWith(String(year)) || !r.date);
-  const tabs = [["overview", "Overview"], ["entries", "Entries"], ...TABLES.filter((t) => offered(t.coll)).map((t) => [t.coll, t.label])];
+  const tabs = [["overview", "Overview"], ["entries", "Entries"], ...TABLES.filter((t) => offered(t.coll)).map((t) => [t.coll, t.label]), ["reports", "Reports"]];
   const net = sum.income.map((v, i) => v - sum.expense[i]);
   const money = (v: number) => <td className={`num${v < 0 ? " neg" : ""}`}>{v ? dollars(v) : "—"}</td>;
   const entries = inYear(book.data.entries).filter((e) =>
@@ -64,6 +65,7 @@ export default function BooksView({ book, canEdit = false }: { book: Book; canEd
           {years.map((y) => <option key={y}>{y}</option>)}
         </select>
       </div>
+      {canEdit && book.client.locked_through && <p className="note" style={{ margin: 0 }}>Books are closed through {fmtDate(book.client.locked_through)}. Ask AD Accounting to change anything on or before that date.</p>}
       <div className="tabs" role="tablist">
         {tabs.map(([k, l]) => <button key={k} role="tab" aria-selected={tab === k} onClick={() => { setTab(k); setRecEdit(null); setEditing(null); }}>{l}</button>)}
       </div>
@@ -115,6 +117,8 @@ export default function BooksView({ book, canEdit = false }: { book: Book; canEd
           </table>
         </div>
       </>}
+
+      {tab === "reports" && <ReportsView book={book} year={year} />}
 
       {TABLES.filter((t) => t.coll === tab).map((t) => {
         const rows = inYear(book.data[t.coll]);

@@ -35,7 +35,7 @@ export async function POST(req: Request) {
 
   // Row-level security: this finds the business only if the person belongs to it.
   const sb = await userClient();
-  const { data: client } = await sb.from("clients").select("id,settings,is_sample").eq("id", clientId).maybeSingle();
+  const { data: client } = await sb.from("clients").select("*").eq("id", clientId).maybeSingle();
   if (!client) return json({ error: "Not found" }, 404);
   if (!client.is_sample && !realDataAllowed())
     return json({ error: "Editing real books is switched off until go-live is approved." }, 403);
@@ -57,6 +57,15 @@ export async function POST(req: Request) {
   const existing = action === "add" ? undefined : await getRecord(svc, clientId, collection, id);
   if (action !== "add" && !existing) return json({ error: "That record no longer exists. Reload the page." }, 404);
   const deletion = { deletedBy: viewer.email, deletedAt: now };
+
+  // Closed periods: clients can't touch anything dated on or before the lock date. Andrew can.
+  const locked = typeof client.locked_through === "string" ? client.locked_through : "";
+  if (locked && !viewer.isAdmin) {
+    const newDate = String((body?.entry ?? body?.fields ?? {} as Record<string, unknown>).date ?? "");
+    const closed = (d: unknown) => typeof d === "string" && d.length >= 10 && d.slice(0, 10) <= locked;
+    if (closed(existing?.date) || (action !== "delete" && closed(newDate)))
+      return json({ error: `The books are closed through ${locked}. Please ask AD Accounting to make changes before then.` }, 400);
+  }
 
   if (collection === "entries") {
     if (existing) {

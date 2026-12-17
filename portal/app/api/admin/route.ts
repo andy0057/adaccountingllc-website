@@ -88,6 +88,16 @@ export async function POST(req: Request) {
     return json({ ok: true, message: inv.error ? `${email} already had an account; access added.` : `Invitation sent to ${email}.` });
   }
 
+  if (body.action === "lock") {
+    const clientId = String(body.clientId ?? "");
+    const date = String(body.date ?? "");
+    if (!clientId || (date && !/^\d{4}-\d{2}-\d{2}$/.test(date))) return json({ error: "Pick a date." }, 400);
+    const { error } = await sb.from("clients").update({ locked_through: date || null }).eq("id", clientId);
+    if (error) return json({ error: error.message.includes("locked_through") ? "Run 004_lock_periods.sql in Supabase first." : error.message }, 500);
+    await audit(viewer.id, clientId, "admin.lock", { through: date || null });
+    return json({ ok: true, message: date ? `Books closed through ${date}.` : "Books reopened." });
+  }
+
   if (body.action === "review") {
     const ids = Array.isArray(body.ids) ? (body.ids as unknown[]).map(Number).filter((n) => Number.isInteger(n) && n > 0).slice(0, 1000) : [];
     if (!ids.length) return json({ error: "Bad request" }, 400);
