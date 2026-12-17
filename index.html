@@ -71,8 +71,8 @@ footer .wrap{display:flex;gap:16px;flex-wrap:wrap;justify-content:space-between}
 <main id="top">
 <div class="hero"><div class="wrap">
   <div>
-    <h1>Bookkeeping and tax preparation you can count on.</h1>
-    <p class="lead">AD Accounting LLC helps individuals and small businesses keep clean books, file accurate returns, and understand where their money goes.</p>
+    <h1>Tax preparation and bookkeeping you can count on.</h1>
+    <p class="lead">AD Accounting LLC helps individuals and small businesses file accurate tax returns, keep clean books, and understand where their money goes.</p>
     <div class="cta">
       <a class="btn hot" href="https://adaccountingllc.securefilepro.com/portal/#/login" target="_blank" rel="noopener">Upload tax documents</a>
       <a class="btn ghost" href="#contact">Get in touch</a>
@@ -108,7 +108,7 @@ footer .wrap{display:flex;gap:16px;flex-wrap:wrap;justify-content:space-between}
 
 <section id="services" class="band"><div class="wrap">
   <h2>Services</h2>
-  <p class="soft">Straightforward help for households and small businesses.</p>
+  <p class="soft">Tax preparation first and foremost, plus year-round help for households and small businesses.</p>
   <div class="grid" id="svcs"></div>
 </div></section>
 
@@ -159,11 +159,11 @@ footer .wrap{display:flex;gap:16px;flex-wrap:wrap;justify-content:space-between}
 <script>
 {
 const svcs=[
- ["Bookkeeping","Monthly bookkeeping, bank reconciliations and clean financial statements.","M6 6h20v24H6zM10 12h12M10 17h12M10 22h8"],
  ["Individual tax returns","Preparation and e-filing of federal and state personal returns.","M8 4h14l6 6v20H8zM22 4v6h6M12 18l4 4 7-8"],
  ["Business tax returns","Returns for sole proprietors, LLCs, partnerships and S corporations.","M4 30V12l12-8 12 8v18zM12 30v-8h8v8"],
- ["Payroll","Payroll processing, quarterly filings and year-end W-2s and 1099s.","M4 9h28v18H4zM18 18m-4 0a4 4 0 1 0 8 0a4 4 0 1 0-8 0M8 13v10M28 13v10"],
- ["Tax planning","Year-round advice to reduce surprises at tax time.","M4 28h28M8 24V16M15 24V10M22 24V14M29 24V6"]
+ ["Tax planning","Year-round advice to reduce surprises at tax time.","M4 28h28M8 24V16M15 24V10M22 24V14M29 24V6"],
+ ["Bookkeeping","Monthly bookkeeping, bank reconciliations and clean financial statements.","M6 6h20v24H6zM10 12h12M10 17h12M10 22h8"],
+ ["Payroll","Payroll processing, quarterly filings and year-end W-2s and 1099s.","M4 9h28v18H4zM18 18m-4 0a4 4 0 1 0 8 0a4 4 0 1 0-8 0M8 13v10M28 13v10"]
 ];
 document.getElementById('svcs').innerHTML=svcs.map(([t,d,p])=>`<div class="svc"><svg viewBox="0 0 36 36" fill="none" stroke="#004aad" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${p}"/></svg><h3>${t}</h3><p>${d}</p></div>`).join('');
 }
