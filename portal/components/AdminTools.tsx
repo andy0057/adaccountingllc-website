@@ -50,12 +50,12 @@ export default function AdminTools({ clients }: { clients: Client[] }) {
         <table>
           <thead><tr><th>Business</th><th className="l">Who can see it</th><th>Records</th><th className="l">Updated</th><th></th></tr></thead>
           <tbody>{clients.map((c) => <tr key={c.id}>
-            <td>{c.name}{c.sample && <div className="note">sample · {c.key}</div>}</td>
+            <td><a href={`/?client=${c.id}`}>{c.name}</a>{c.sample && <div className="note">sample · {c.key}</div>}</td>
             <td className="l">{c.people.length ? c.people.map((p) => <div key={p.userId} className="row">{p.email}
               <button className="btn small" disabled={busy} onClick={() => run({ action: "revoke", clientId: c.id, userId: p.userId })}>Remove</button></div>) : <span className="muted">No one yet</span>}</td>
             <td className="num">{c.records}</td>
             <td className="l">{c.synced?.slice(0, 10) ?? ""}</td>
-            <td><button className="btn small" disabled={busy} onClick={() => { if (confirm(`Delete ${c.name} and all its records from the portal? This can't be undone.`)) run({ action: "deleteClient", clientId: c.id }); }}>Delete</button></td>
+            <td><div className="row" style={{ justifyContent: "flex-end" }}><a className="btn small" href={`/?client=${c.id}`}>View books</a><button className="btn small" disabled={busy} onClick={() => { if (confirm(`Delete ${c.name} and all its records from the portal? This can't be undone.`)) run({ action: "deleteClient", clientId: c.id }); }}>Delete</button></div></td>
           </tr>)}
           {!clients.length && <tr><td colSpan={5} className="muted">No businesses yet. Import a books bundle above.</td></tr>}</tbody>
         </table>
