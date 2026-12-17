@@ -43,6 +43,7 @@ export default function AdminTools({ clients }: { clients: Client[] }) {
         <h2>Import books</h2>
         <p className="note" style={{ margin: 0 }}>Choose a synced-clients .json bundle from your Client Books app. Each book in it replaces that business&apos;s books here.</p>
         <input type="file" accept=".json,application/json" disabled={busy} onChange={(e) => onFile(e.target.files?.[0])} />
+        <p className="note" style={{ margin: 0 }}><button className="btn small" disabled={busy} onClick={() => run({ action: "testEmail" })}>Send test email</button> Sends the daily changes email to you now, to check email works.</p>
         <p className="note" style={{ margin: 0 }}>Backup: <a href="/api/export">download every business&apos;s books</a> as one file in the same Client Books format.</p>
       </section>
       <section className="panel pad stack">

@@ -1,5 +1,6 @@
 import { currentViewer, serviceClient, audit } from "@/lib/supabase/server";
 import { COLLECTIONS } from "@/lib/books";
+import { sendDailyDigest } from "@/lib/digest";
 import { realDataAllowed, testEmails, isSampleKey } from "@/lib/guard";
 
 export const runtime = "nodejs";
@@ -86,6 +87,12 @@ export async function POST(req: Request) {
     if (error) return json({ error: error.message }, 500);
     await audit(viewer.id, clientId, "admin.grant_access", { email });
     return json({ ok: true, message: inv.error ? `${email} already had an account; access added.` : `Invitation sent to ${email}.` });
+  }
+
+  if (body.action === "testEmail") {
+    const out = await sendDailyDigest(true);
+    if (out.error || out.skipped) return json({ error: String(out.error ?? out.skipped) }, 500);
+    return json({ ok: true, message: "Test email sent. Check your inbox (and spam) in a minute." });
   }
 
   if (body.action === "lock") {
