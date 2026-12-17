@@ -19,6 +19,7 @@ export default function Callback() {
       else if (h.get("access_token") && h.get("refresh_token"))
         failed = !!(await sb.auth.setSession({ access_token: h.get("access_token")!, refresh_token: h.get("refresh_token")! })).error;
       else failed = true;
+      if (h.get("error_description")) failed = true;
       if (failed) { setError("This link has expired or was already used. Ask AD Accounting for a new invitation, or use Forgot password on the sign-in page."); return; }
       window.location.replace(next.startsWith("/") ? next : "/set-password");
     })();

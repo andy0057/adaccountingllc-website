@@ -1,5 +1,5 @@
 "use client";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { browserClient } from "@/lib/supabase/browser";
 
 export default function Login() {
@@ -7,6 +7,14 @@ export default function Login() {
   const [password, setPassword] = useState("");
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<{ error?: string; info?: string }>({});
+
+  // Invitation and reset emails sent from the Supabase dashboard land on the
+  // site's home page with the sign-in in the address (#access_token=...);
+  // pass that on to the page that finishes signing in.
+  useEffect(() => {
+    if (window.location.hash.includes("access_token=") || window.location.hash.includes("error_description="))
+      window.location.replace("/auth/callback" + window.location.hash);
+  }, []);
 
   async function signIn(e: React.FormEvent) {
     e.preventDefault();
