@@ -7,7 +7,7 @@ export const maxDuration = 60;
 
 const MODEL = process.env.ANTHROPIC_MODEL || "claude-sonnet-5-5";
 const json = (body: unknown, status = 200) => Response.json(body, { status });
-const TYPES = ["image/jpeg", "image/png", "image/webp"] as const;
+const TYPES = ["image/jpeg", "image/png", "image/webp", "application/pdf"] as const;
 
 // Reads a receipt photo and suggests the transaction details. Nothing is saved
 // here: the client checks the filled-in form and presses Save themselves.
@@ -19,7 +19,7 @@ export async function POST(req: Request) {
   const type = TYPES.find((t) => t === body?.type);
   const data = typeof body?.data === "string" ? body.data : "";
   if (!clientId || !type || !data || data.length > 4_000_000 || !/^[A-Za-z0-9+/=]+$/.test(data))
-    return json({ error: "Please try the photo again." }, 400);
+    return json({ error: "Please try the photo again. A PDF must be under about 3 MB to be read." }, 400);
 
   const sb = await userClient(); // row-level security: only their own business
   const { data: client } = await sb.from("clients").select("id,settings,is_sample").eq("id", clientId).maybeSingle();
@@ -52,7 +52,9 @@ export async function POST(req: Request) {
       messages: [{
         role: "user",
         content: [
-          { type: "image", source: { type: "base64", media_type: type, data } },
+          type === "application/pdf"
+            ? { type: "document" as const, source: { type: "base64" as const, media_type: "application/pdf" as const, data } }
+            : { type: "image" as const, source: { type: "base64" as const, media_type: type, data } },
           { type: "text", text: `Read this receipt for a small business's books. Allowed expense categories: ${cats.length ? cats.join(", ") : "(none listed)"}. If it's a fuel receipt, put the gallons and state (if shown) in the description. Use the final total after tax and tip. Today's date is ${new Date().toISOString().slice(0, 10)}.` },
         ],
       }],

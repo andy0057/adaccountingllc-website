@@ -60,7 +60,7 @@ export default function BooksView({ book, canEdit = false }: { book: Book; canEd
             {book.client.is_sample ? " · Sample data" : ""}
           </p>
         </div>
-        {canEdit && <label className="btn primary" style={{ marginLeft: "auto" }}>📷 Snap receipt<input type="file" accept="image/*" capture="environment" hidden onChange={(e) => { snap(e.target.files?.[0]); e.target.value = ""; }} /></label>}
+        {canEdit && <label className="btn primary" style={{ marginLeft: "auto" }}>📷 Snap receipt<input type="file" accept="image/*,application/pdf" capture="environment" hidden onChange={(e) => { snap(e.target.files?.[0]); e.target.value = ""; }} /></label>}
         <select aria-label="Year" value={year} onChange={(e) => setYear(Number(e.target.value))}>
           {years.map((y) => <option key={y}>{y}</option>)}
         </select>

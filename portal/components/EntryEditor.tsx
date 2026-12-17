@@ -28,13 +28,29 @@ export default function EntryEditor({ book, entry, photo, onClose }: { book: Boo
   // Snap a receipt: shrink the photo, have the assistant read it, and fill in the form to check.
   async function readPhoto(p: File) {
     setError(""); setReading("Reading the receipt…");
+    let jpeg: File;
+    if (p.type === "application/pdf" || /\.pdf$/i.test(p.name)) {
+      setFile(p);
+      if (p.size > 3_000_000) { setReading(""); setError("That PDF is too big to read automatically. It will still be attached when you press Save. Please type the details."); return; }
+      return askToRead(new File([p], p.name, { type: "application/pdf" }));
+    }
     try {
-      const jpeg = await shrink(p);
-      setFile(jpeg);
-      const data = await toBase64(jpeg);
-      const r = await fetch("/api/receipts/read", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ clientId: book.client.id, type: "image/jpeg", data }) });
-      const out = await r.json().catch(() => ({ error: "Couldn't read the receipt." }));
-      if (!r.ok) { setError(out.error || "Couldn't read the receipt."); return; }
+      jpeg = await shrink(p);
+    } catch {
+      // The browser can't open this kind of picture (for example an iPhone HEIC photo on a PC). Keep it to attach anyway.
+      setFile(p); setReading("");
+      setError("This browser can't open that kind of photo, so I couldn't read it. It will still be attached when you press Save. Please type the details.");
+      return;
+    }
+    setFile(jpeg);
+    return askToRead(jpeg);
+  }
+  async function askToRead(doc: File) {
+    try {
+      const data = await toBase64(doc);
+      const r = await fetch("/api/receipts/read", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ clientId: book.client.id, type: doc.type, data }) });
+      const out = await r.json().catch(() => ({ error: `Couldn't read the receipt (error ${r.status}).` }));
+      if (!r.ok) { setReading(""); setError((out.error || "Couldn't read the receipt.") + " The photo will still be attached when you press Save."); return; }
       setType("expense");
       setF((cur) => ({
         ...cur, date: out.date || cur.date, amount: out.amount || cur.amount, category: out.category || cur.category,
@@ -42,8 +58,8 @@ export default function EntryEditor({ book, entry, photo, onClose }: { book: Boo
       }));
       setReading("Filled in from the photo. Please check everything, then press Save.");
     } catch {
-      setError("Couldn't open that photo. Try again, or type the details.");
       setReading("");
+      setError("Couldn't reach the portal to read the photo. Check your connection and try again, or type the details. The photo will still be attached when you press Save.");
     }
   }
   useEffect(() => { if (photo && !started.current) { started.current = true; readPhoto(photo); } }); // eslint-disable-line react-hooks/exhaustive-deps
@@ -73,7 +89,7 @@ export default function EntryEditor({ book, entry, photo, onClose }: { book: Boo
     <div className="panel pad stack" style={{ border: "2px solid var(--brand)" }}>
       <div className="row" style={{ justifyContent: "space-between" }}>
         <h2 style={{ margin: 0 }}>{entry ? "Change this transaction" : "Add a transaction"}</h2>
-        {!entry && <label className="btn">📷 Snap a receipt<input type="file" accept="image/*" capture="environment" hidden onChange={(e) => { const p = e.target.files?.[0]; if (p) readPhoto(p); }} /></label>}
+        {!entry && <label className="btn">📷 Snap a receipt<input type="file" accept="image/*,application/pdf" capture="environment" hidden onChange={(e) => { const p = e.target.files?.[0]; if (p) readPhoto(p); }} /></label>}
       </div>
       {reading && <p className="note" style={{ margin: 0, color: "var(--brand)" }}>{reading}</p>}
       <div className="row">
@@ -127,13 +143,28 @@ async function uploadReceipt(clientId: string, entryId: string, file: File): Pro
 
 /** Turns a phone photo into a JPEG no bigger than 1600 pixels, so it uploads fast and any browser can show it. */
 async function shrink(file: File): Promise<File> {
-  const bmp = await createImageBitmap(file);
-  const scale = Math.min(1, 1600 / Math.max(bmp.width, bmp.height));
+  const img = await decode(file);
+  const w = img.width, h = img.height;
+  if (!w || !h) throw new Error("empty");
+  const scale = Math.min(1, 1600 / Math.max(w, h));
   const canvas = document.createElement("canvas");
-  canvas.width = Math.round(bmp.width * scale); canvas.height = Math.round(bmp.height * scale);
-  canvas.getContext("2d")!.drawImage(bmp, 0, 0, canvas.width, canvas.height);
+  canvas.width = Math.round(w * scale); canvas.height = Math.round(h * scale);
+  const ctx = canvas.getContext("2d")!;
+  ctx.fillStyle = "#fff"; ctx.fillRect(0, 0, canvas.width, canvas.height); // see-through PNGs turn white, not black
+  ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
   const blob: Blob = await new Promise((ok, no) => canvas.toBlob((b) => (b ? ok(b) : no(new Error("encode"))), "image/jpeg", 0.85));
   return new File([blob], "receipt.jpg", { type: "image/jpeg" });
+}
+/** Opens a picture two ways, since some browsers refuse one or the other. */
+async function decode(file: File): Promise<ImageBitmap | HTMLImageElement> {
+  try { return await createImageBitmap(file, { imageOrientation: "from-image" }); } catch { /* try the other way */ }
+  const url = URL.createObjectURL(file);
+  try {
+    const img = new Image();
+    img.src = url;
+    await img.decode();
+    return img;
+  } finally { setTimeout(() => URL.revokeObjectURL(url), 1000); }
 }
 function toBase64(file: File): Promise<string> {
   return new Promise((ok, no) => {
