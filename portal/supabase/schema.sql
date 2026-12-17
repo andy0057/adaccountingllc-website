@@ -129,3 +129,5 @@ grant usage, select on sequence public.audit_log_id_seq to authenticated;
 grant all on all tables in schema public to service_role;
 grant all on all sequences in schema public to service_role;
 grant execute on function public.mfa_ok(), public.is_admin(), public.is_member(uuid) to authenticated, service_role;
+
+-- Client editing and the change log live in 002_client_edits.sql (run it next).

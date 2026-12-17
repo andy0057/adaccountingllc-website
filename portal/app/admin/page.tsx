@@ -3,6 +3,7 @@ import { currentViewer, serviceClient } from "@/lib/supabase/server";
 import { realDataAllowed } from "@/lib/guard";
 import Header from "@/components/Header";
 import AdminTools from "@/components/AdminTools";
+import ChangesTable, { type Change } from "@/components/ChangesTable";
 
 export const dynamic = "force-dynamic";
 
@@ -11,11 +12,12 @@ export default async function Admin() {
   if (!viewer) redirect("/login");
   if (!viewer.isAdmin) redirect("/");
   const sb = serviceClient();
-  const [{ data: clients }, { data: members }, { data: profiles }, { data: log }] = await Promise.all([
+  const [{ data: clients }, { data: members }, { data: profiles }, { data: log }, { data: changes, error: changesError }] = await Promise.all([
     sb.from("clients").select("id,name,book_key,is_sample,synced_at").order("name"),
     sb.from("client_members").select("client_id,user_id"),
     sb.from("profiles").select("user_id,email,is_admin"),
     sb.from("audit_log").select("id,at,user_id,client_id,action,detail").order("at", { ascending: false }).limit(100),
+    sb.from("book_changes").select("id,at,user_id,user_email,client_id,action,before,after,reviewed_at").order("at", { ascending: false }).limit(200),
   ]);
   const emailOf = new Map((profiles ?? []).map((p) => [p.user_id, p.email]));
   const nameOf = new Map((clients ?? []).map((c) => [c.id, c.name]));
@@ -37,6 +39,12 @@ export default async function Admin() {
             people: (members ?? []).filter((m) => m.client_id === c.id).map((m) => ({ userId: m.user_id, email: emailOf.get(m.user_id) ?? "?" })),
           }))}
         />
+        {changesError
+          ? <div className="banner">Client editing isn&apos;t switched on in the database yet (run 002_client_edits.sql in Supabase).</div>
+          : <ChangesTable changes={(changes ?? []).map((c): Change => ({
+              id: c.id, at: String(c.at), who: c.user_email ?? emailOf.get(c.user_id) ?? "—", business: nameOf.get(c.client_id) ?? "—",
+              action: c.action, before: c.before, after: c.after, reviewed: !!c.reviewed_at,
+            }))} />}
         <section className="panel">
           <div className="pad"><h2>Activity log</h2><p className="note" style={{ margin: 0 }}>Last 100 events: sign-ins to books, assistant questions, imports and access changes.</p></div>
           <div className="scroll"><table>

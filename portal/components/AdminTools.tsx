@@ -6,7 +6,7 @@ type Client = { id: string; name: string; key: string | null; sample: boolean; s
 async function call(body: unknown) {
   const res = await fetch("/api/admin", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
   const out = await res.json().catch(() => ({ error: "Something went wrong." }));
-  return out as { ok?: boolean; message?: string; error?: string };
+  return out as { ok?: boolean; message?: string; error?: string; needsForce?: boolean };
 }
 
 export default function AdminTools({ clients }: { clients: Client[] }) {
@@ -24,7 +24,14 @@ export default function AdminTools({ clients }: { clients: Client[] }) {
 
   async function onFile(f: File | undefined) {
     if (!f) return;
-    try { await run({ action: "import", bundle: JSON.parse(await f.text()) }); }
+    try {
+      const bundle = JSON.parse(await f.text());
+      setBusy(true); setMsg({});
+      let r = await call({ action: "import", bundle });
+      if (r.needsForce && confirm(r.error + "\n\nReplace them anyway?")) r = await call({ action: "import", bundle, force: true });
+      setBusy(false);
+      if (r.error) setMsg({ error: r.error }); else { setMsg({ ok: r.message }); setTimeout(() => location.reload(), 900); }
+    }
     catch { setMsg({ error: "That file isn't a valid books bundle (.json)." }); }
   }
 

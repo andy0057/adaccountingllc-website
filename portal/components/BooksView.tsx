@@ -1,5 +1,6 @@
 "use client";
 import { useMemo, useState } from "react";
+import EntryEditor from "./EntryEditor";
 import { summarize, yearsIn, dollars, ENTITY_LABEL, type Book, type Collection, type Rec } from "@/lib/books";
 
 const s = (v: unknown) => (v == null ? "" : String(v));
@@ -26,7 +27,8 @@ function show(r: Rec, c: Col) {
   return s(v);
 }
 
-export default function BooksView({ book }: { book: Book }) {
+export default function BooksView({ book, canEdit = false }: { book: Book; canEdit?: boolean }) {
+  const [editing, setEditing] = useState<Rec | "new" | null>(null);
   const years = useMemo(() => yearsIn(book), [book]);
   const [year, setYear] = useState(years[0]);
   const [tab, setTab] = useState("overview");
@@ -83,19 +85,24 @@ export default function BooksView({ book }: { book: Book }) {
       </>}
 
       {tab === "entries" && <>
-        <input type="search" placeholder="Search vendor, description, category…" value={filter} onChange={(e) => setFilter(e.target.value)} />
+        <div className="row">
+          <input type="search" style={{ flex: 1 }} placeholder="Search vendor, description, category…" value={filter} onChange={(e) => setFilter(e.target.value)} />
+          {canEdit && !editing && <button className="btn primary" onClick={() => setEditing("new")}>+ Add transaction</button>}
+        </div>
+        {canEdit && editing && <EntryEditor key={editing === "new" ? "new" : editing.id} book={book} entry={editing === "new" ? undefined : editing} onClose={() => setEditing(null)} />}
         <div className="panel scroll">
           <table>
-            <thead><tr><th>Date</th><th className="l">Vendor / customer</th><th className="l">Category</th><th className="l">Receipt</th><th>Amount</th></tr></thead>
+            <thead><tr><th>Date</th><th className="l">Vendor / customer</th><th className="l">Category</th><th className="l">Receipt</th><th>Amount</th>{canEdit && <th></th>}</tr></thead>
             <tbody>
               {entries.map((e) => <tr key={e.id}>
                 <td className="num">{fmtDate(e.date)}</td>
-                <td className="l">{s(e.party) || "—"}{e.description ? <div className="note">{s(e.description)}</div> : null}</td>
+                <td className="l">{s(e.party) || "—"}{e.description ? <div className="note">{s(e.description)}</div> : null}{e.addedBy || e.updatedBy ? <div className="note">{e.updatedBy ? `Changed by ${s(e.updatedBy)}` : `Added by ${s(e.addedBy)}`}</div> : null}</td>
                 <td className="l">{s(e.category)}</td>
                 <td className="l">{e.type === "income" ? "" : e.receiptId ? "Yes" : e.imported ? "Imported" : <span style={{ color: "var(--warn)" }}>Missing</span>}</td>
                 {e.type === "income" ? <td className="num pos">+{dollars(n(e.amountCents))}</td> : money(n(e.amountCents))}
+                {canEdit && <td>{e.fuelId ? <span className="note" title="Linked to a fuel record; ask AD Accounting to change it">linked</span> : <button className="btn small" onClick={() => { setEditing(e); window.scrollTo({ top: 0, behavior: "smooth" }); }}>Edit</button>}</td>}
               </tr>)}
-              {!entries.length && <tr><td colSpan={5} className="muted">Nothing to show.</td></tr>}
+              {!entries.length && <tr><td colSpan={canEdit ? 6 : 5} className="muted">Nothing to show.</td></tr>}
             </tbody>
           </table>
         </div>

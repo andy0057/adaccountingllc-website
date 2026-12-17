@@ -23,6 +23,20 @@ export async function POST(req: Request) {
     const blocked = books.filter((b) => !isSampleKey(String(b.key ?? "")));
     if (!realDataAllowed() && blocked.length)
       return json({ error: `Real books are switched off until you approve go-live. Only sample books (keys starting "sample-") can be imported. Blocked: ${blocked.map((b) => b.key).join(", ")}` }, 400);
+    // Re-importing replaces a business's records. Stop if clients changed them
+    // since the last import, unless Andrew confirms he's already brought those changes in.
+    if (!body.force) {
+      const keys = books.map((b) => String(b.key ?? "").trim()).filter(Boolean);
+      const { data: existing } = await sb.from("clients").select("id,name,synced_at").in("book_key", keys);
+      const touched: string[] = [];
+      for (const c of existing ?? []) {
+        const { count, error: ce } = await sb.from("book_changes").select("id", { count: "exact", head: true })
+          .eq("client_id", c.id).gt("at", c.synced_at ?? "1970-01-01");
+        if (!ce && (count ?? 0) > 0) touched.push(`${c.name} (${count})`);
+      }
+      if (touched.length)
+        return json({ needsForce: true, error: `Clients have changed these books in the portal since your last import: ${touched.join(", ")}. Importing will replace their changes. Check "Client changes" below first.` }, 409);
+    }
     const done: string[] = [];
     for (const b of books) {
       const key = String(b.key ?? "").trim();
@@ -70,6 +84,15 @@ export async function POST(req: Request) {
     if (error) return json({ error: error.message }, 500);
     await audit(viewer.id, clientId, "admin.grant_access", { email });
     return json({ ok: true, message: inv.error ? `${email} already had an account; access added.` : `Invitation sent to ${email}.` });
+  }
+
+  if (body.action === "review") {
+    const ids = Array.isArray(body.ids) ? (body.ids as unknown[]).map(Number).filter((n) => Number.isInteger(n) && n > 0).slice(0, 1000) : [];
+    if (!ids.length) return json({ error: "Bad request" }, 400);
+    const { error } = await sb.from("book_changes").update({ reviewed_at: new Date().toISOString(), reviewed_by: viewer.id }).in("id", ids).is("reviewed_at", null);
+    if (error) return json({ error: error.message }, 500);
+    await audit(viewer.id, null, "admin.review_changes", { count: ids.length });
+    return json({ ok: true });
   }
 
   if (body.action === "revoke") {

@@ -58,3 +58,8 @@ tabs, .tabs { display: flex; gap: 4px; overflow-x: auto; border-bottom: 1px soli
 .chat textarea { flex: 1; resize: none }
 .card-center img.qr { width: 220px; height: 220px; justify-self: center; background: #fff; padding: 10px; border-radius: 8px; image-rendering: pixelated }
 .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center }
+.form-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 10px 14px }
+.form-grid label, .stack > label { display: grid; gap: 4px; font-size: 14px; color: var(--muted) }
+.form-grid input, .form-grid select, .stack > label > input { width: 100%; box-sizing: border-box }
+.chg-old { color: var(--expense); text-decoration: line-through }
+.chg-new { color: var(--income) }

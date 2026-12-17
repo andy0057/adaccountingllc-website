@@ -39,7 +39,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ c
           </div>
         ) : (
           <div className="layout">
-            <BooksView book={book} />
+            <BooksView book={book} canEdit={book.client.is_sample || process.env.PORTAL_ALLOW_REAL_DATA === "true"} />
             <Chat clientId={book.client.id} businessName={book.client.name} />
           </div>
         )}
