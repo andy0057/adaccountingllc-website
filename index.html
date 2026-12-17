@@ -58,6 +58,20 @@ section{padding:64px 0}
 .login input{width:100%;font-size:16px;min-height:48px;padding:0 14px;border-radius:10px;border:1.5px solid color-mix(in srgb,var(--ink) 30%,transparent);background:var(--bg);color:var(--ink)}
 .login input:disabled{opacity:.6}
 .note{background:color-mix(in srgb,var(--acc) 14%,transparent);border-left:4px solid var(--acc);padding:12px 14px;border-radius:6px;margin-bottom:8px}
+.est{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:24px;margin-top:24px}
+@media(max-width:820px){.est{grid-template-columns:minmax(0,1fr)}}
+.est form,.est .out{background:var(--card);color:var(--ink);border-radius:16px;padding:24px}
+.est label{display:block;font-weight:600;margin:14px 0 6px;font-size:15px}
+.est label:first-child{margin-top:0}
+.est small{display:block;font-weight:400;color:var(--soft);font-size:13px}
+.est input,.est select{width:100%;font:inherit;font-size:16px;min-height:48px;padding:0 14px;border-radius:10px;border:1.5px solid color-mix(in srgb,var(--ink) 30%,transparent);background:var(--bg);color:var(--ink)}
+.est input:focus-visible,.est select:focus-visible{outline:3px solid var(--acc);outline-offset:1px}
+.big{font-family:"Space Grotesk",Inter,sans-serif;font-size:clamp(34px,5vw,48px);font-weight:600;line-height:1.05;margin:4px 0 6px}
+.big.refund{color:light-dark(#0a7a3d,#5fd48f)}.big.owe{color:light-dark(#b3261e,#ff8a80)}
+.rows{list-style:none;padding:0;margin:18px 0;display:grid;gap:8px}
+.rows li{display:flex;justify-content:space-between;gap:12px;border-bottom:1px solid color-mix(in srgb,var(--ink) 10%,transparent);padding-bottom:6px}
+.rows li b{font-variant-numeric:tabular-nums}
+.disc{font-size:13px;color:var(--soft);margin-top:14px}
 footer{background:var(--deep);color:#9fc0cc;padding:32px 0;font-size:14px}
 footer .wrap{display:flex;gap:16px;flex-wrap:wrap;justify-content:space-between}
 </style>
@@ -65,7 +79,7 @@ footer .wrap{display:flex;gap:16px;flex-wrap:wrap;justify-content:space-between}
 <body>
 <header><div class="wrap">
   <a class="logo" href="#top" aria-label="AD Accounting LLC home"><img src="logo.png" alt=""><span>AD Accounting LLC</span></a>
-  <nav><a href="#services">Services</a><a href="#upload">Upload documents</a><a href="#contact">Contact</a><a href="#login">Client login</a></nav>
+  <nav><a href="#services">Services</a><a href="#upload">Upload documents</a><a href="#estimator">Tax estimator</a><a href="#contact">Contact</a><a href="#login">Client login</a></nav>
 </div></header>
 
 <main id="top">
@@ -128,6 +142,37 @@ footer .wrap{display:flex;gap:16px;flex-wrap:wrap;justify-content:space-between}
   </div>
 </div></section>
 
+<section id="estimator" class="band"><div class="wrap">
+  <h2>2026 federal tax estimator</h2>
+  <p class="soft">Get a rough idea of your refund or balance due for the 2026 tax year (the return you file in early 2027). What you type stays on your device: nothing is sent to us or saved.</p>
+  <div class="est">
+    <form id="estf" autocomplete="off">
+      <label for="fs">Filing status</label>
+      <select id="fs">
+        <option value="s">Single</option>
+        <option value="mfj">Married filing jointly</option>
+        <option value="mfs">Married filing separately</option>
+        <option value="hoh">Head of household</option>
+      </select>
+      <label for="wg">Wages <small>W-2 box 1, all jobs (both spouses if filing jointly)</small></label>
+      <input id="wg" inputmode="decimal" placeholder="0">
+      <label for="oi">Other taxable income <small>Interest, unemployment, retirement distributions, etc.</small></label>
+      <input id="oi" inputmode="decimal" placeholder="0">
+      <label for="wh">Federal tax withheld <small>W-2 box 2 and 1099s, plus any estimated payments</small></label>
+      <input id="wh" inputmode="decimal" placeholder="0">
+      <label for="kids">Children under 17 <small>With Social Security numbers, living with you</small></label>
+      <input id="kids" inputmode="numeric" placeholder="0">
+    </form>
+    <div class="out" aria-live="polite">
+      <div id="lbl">Estimated refund</div>
+      <div class="big" id="res">$0</div>
+      <ul class="rows" id="rows"></ul>
+      <a class="btn hot" href="#contact" style="width:100%">Book an appointment for an exact figure</a>
+      <p class="disc"><b>Estimate only, not tax advice.</b> Uses 2026 IRS tax brackets, the standard deduction and the child tax credit. It does not include self-employment tax, itemized deductions, education or earned income credits, the new deductions for tips, overtime or seniors, state taxes, or other items that may apply to you. Your actual result may differ.</p>
+    </div>
+  </div>
+</div></section>
+
 <section id="contact" class="band" style="background:var(--card);color:var(--ink)"><div class="wrap">
   <h2>Contact</h2>
   <p>Call, email, or stop by. We'll get back to you within one business day.</p>
@@ -166,6 +211,28 @@ const svcs=[
  ["Payroll","Payroll processing, quarterly filings and year-end W-2s and 1099s.","M4 9h28v18H4zM18 18m-4 0a4 4 0 1 0 8 0a4 4 0 1 0-8 0M8 13v10M28 13v10"]
 ];
 document.getElementById('svcs').innerHTML=svcs.map(([t,d,p])=>`<div class="svc"><svg viewBox="0 0 36 36" fill="none" stroke="#004aad" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${p}"/></svg><h3>${t}</h3><p>${d}</p></div>`).join('');
+}
+{
+const T={s:{sd:16100,b:[12400,50400,105700,201775,256225,640600],ph:200000},
+mfj:{sd:32200,b:[24800,100800,211400,403550,512450,768700],ph:400000},
+mfs:{sd:16100,b:[12400,50400,105700,201775,256225,384350],ph:200000},
+hoh:{sd:24150,b:[17700,67450,105700,201750,256200,640600],ph:200000}};
+const R=[.10,.12,.22,.24,.32,.35,.37];
+const $=i=>document.getElementById(i);
+const num=i=>{const v=parseFloat(($(i).value||'').replace(/[^0-9.]/g,''));return isFinite(v)?v:0};
+const fmt=n=>'$'+Math.round(Math.abs(n)).toLocaleString('en-US');
+function tax(ti,b){let t=0,lo=0;for(let i=0;i<R.length;i++){const hi=i<b.length?b[i]:Infinity;if(ti>lo)t+=(Math.min(ti,hi)-lo)*R[i];lo=hi}return t}
+function calc(){
+ const f=T[$('fs').value],w=num('wg'),o=num('oi'),wh=num('wh'),k=Math.floor(num('kids'));
+ const agi=w+o,ti=Math.max(0,agi-f.sd),t=tax(ti,f.b);
+ let ctc=2200*k;ctc=Math.max(0,ctc-Math.ceil(Math.max(0,agi-f.ph)/1000)*50);
+ const nonref=Math.min(ctc,t),actc=Math.min(ctc-nonref,1700*k,Math.max(0,.15*(w-2500)));
+ const owed=t-nonref,bal=wh+actc-owed;
+ $('lbl').textContent=bal>=0?'Estimated refund':'Estimated amount you owe';
+ $('res').textContent=fmt(bal);$('res').className='big '+(bal>=0?'refund':'owe');
+ $('rows').innerHTML=[['Total income',agi],['Standard deduction',-Math.min(f.sd,agi)],['Taxable income',ti],['Tax before credits',t],['Child tax credit',-(nonref+actc)],['Tax withheld and paid',wh]].map(([a,b])=>`<li><span>${a}</span><b>${b<0?'−':''}${fmt(b)}</b></li>`).join('');
+}
+$('estf').addEventListener('input',calc);$('estf').addEventListener('submit',e=>e.preventDefault());calc();
 }
 </script>
 </body>
