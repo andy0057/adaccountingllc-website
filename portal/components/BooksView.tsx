@@ -30,6 +30,8 @@ function show(r: Rec, c: Col) {
 
 export default function BooksView({ book, canEdit = false }: { book: Book; canEdit?: boolean }) {
   const [editing, setEditing] = useState<Rec | "new" | null>(null);
+  const [photo, setPhoto] = useState<File | undefined>(undefined);
+  const snap = (p?: File) => { if (!p) return; setPhoto(p); setTab("entries"); setEditing("new"); };
   const [recEdit, setRecEdit] = useState<{ coll: EditableCollection; rec?: Rec } | null>(null);
   const editableColl = (c: Collection): c is EditableCollection => canEdit && (c === "trips" || c === "fuel" || c === "invoices");
   const st = book.client.settings as { trackIfta?: boolean; trackInvoices?: boolean } | undefined;
@@ -57,6 +59,7 @@ export default function BooksView({ book, canEdit = false }: { book: Book; canEd
             {book.client.is_sample ? " · Sample data" : ""}
           </p>
         </div>
+        {canEdit && <label className="btn primary" style={{ marginLeft: "auto" }}>📷 Snap receipt<input type="file" accept="image/*" capture="environment" hidden onChange={(e) => { snap(e.target.files?.[0]); e.target.value = ""; }} /></label>}
         <select aria-label="Year" value={year} onChange={(e) => setYear(Number(e.target.value))}>
           {years.map((y) => <option key={y}>{y}</option>)}
         </select>
@@ -92,9 +95,9 @@ export default function BooksView({ book, canEdit = false }: { book: Book; canEd
       {tab === "entries" && <>
         <div className="row">
           <input type="search" style={{ flex: 1 }} placeholder="Search vendor, description, category…" value={filter} onChange={(e) => setFilter(e.target.value)} />
-          {canEdit && !editing && <button className="btn primary" onClick={() => setEditing("new")}>+ Add transaction</button>}
+          {canEdit && !editing && <button className="btn primary" onClick={() => { setPhoto(undefined); setEditing("new"); }}>+ Add transaction</button>}
         </div>
-        {canEdit && editing && <EntryEditor key={editing === "new" ? "new" : editing.id} book={book} entry={editing === "new" ? undefined : editing} onClose={() => setEditing(null)} />}
+        {canEdit && editing && <EntryEditor key={editing === "new" ? "new" + (photo?.lastModified ?? "") : editing.id} book={book} entry={editing === "new" ? undefined : editing} photo={editing === "new" ? photo : undefined} onClose={() => { setEditing(null); setPhoto(undefined); }} />}
         <div className="panel scroll">
           <table>
             <thead><tr><th>Date</th><th className="l">Vendor / customer</th><th className="l">Category</th><th className="l">Receipt</th><th>Amount</th>{canEdit && <th></th>}</tr></thead>

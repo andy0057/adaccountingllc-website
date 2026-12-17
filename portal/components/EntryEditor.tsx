@@ -1,5 +1,5 @@
 "use client";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import type { Book, Rec } from "@/lib/books";
 import { browserClient } from "@/lib/supabase/browser";
@@ -8,7 +8,7 @@ const METHODS = ["Card", "Cash", "Check", "Bank transfer", "Other"];
 const s = (v: unknown) => (v == null ? "" : String(v));
 
 /** Form to add a new transaction, or change or delete an existing one. */
-export default function EntryEditor({ book, entry, onClose }: { book: Book; entry?: Rec; onClose: () => void }) {
+export default function EntryEditor({ book, entry, photo, onClose }: { book: Book; entry?: Rec; photo?: File; onClose: () => void }) {
   const router = useRouter();
   const cats = (book.client.settings?.categories ?? {}) as { income?: string[]; expense?: string[] };
   const [type, setType] = useState<"income" | "expense">(entry?.type === "income" ? "income" : "expense");
@@ -22,6 +22,31 @@ export default function EntryEditor({ book, entry, onClose }: { book: Book; entr
   });
   const [busy, setBusy] = useState(false);
   const [file, setFile] = useState<File | null>(null);
+  const [reading, setReading] = useState("");
+  const started = useRef(false);
+
+  // Snap a receipt: shrink the photo, have the assistant read it, and fill in the form to check.
+  async function readPhoto(p: File) {
+    setError(""); setReading("Reading the receipt…");
+    try {
+      const jpeg = await shrink(p);
+      setFile(jpeg);
+      const data = await toBase64(jpeg);
+      const r = await fetch("/api/receipts/read", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ clientId: book.client.id, type: "image/jpeg", data }) });
+      const out = await r.json().catch(() => ({ error: "Couldn't read the receipt." }));
+      if (!r.ok) { setError(out.error || "Couldn't read the receipt."); return; }
+      setType("expense");
+      setF((cur) => ({
+        ...cur, date: out.date || cur.date, amount: out.amount || cur.amount, category: out.category || cur.category,
+        party: out.party || cur.party, description: out.description || cur.description, method: out.method || cur.method,
+      }));
+      setReading("Filled in from the photo. Please check everything, then press Save.");
+    } catch {
+      setError("Couldn't open that photo. Try again, or type the details.");
+      setReading("");
+    }
+  }
+  useEffect(() => { if (photo && !started.current) { started.current = true; readPhoto(photo); } }); // eslint-disable-line react-hooks/exhaustive-deps
   const [error, setError] = useState("");
   const list = cats[type] ?? [];
   const options = [...list, ...(f.category && !list.includes(f.category) ? [f.category] : []), ...(list.includes("Uncategorized") ? [] : ["Uncategorized"])];
@@ -46,7 +71,11 @@ export default function EntryEditor({ book, entry, onClose }: { book: Book; entr
 
   return (
     <div className="panel pad stack" style={{ border: "2px solid var(--brand)" }}>
-      <h2 style={{ margin: 0 }}>{entry ? "Change this transaction" : "Add a transaction"}</h2>
+      <div className="row" style={{ justifyContent: "space-between" }}>
+        <h2 style={{ margin: 0 }}>{entry ? "Change this transaction" : "Add a transaction"}</h2>
+        {!entry && <label className="btn">📷 Snap a receipt<input type="file" accept="image/*" capture="environment" hidden onChange={(e) => { const p = e.target.files?.[0]; if (p) readPhoto(p); }} /></label>}
+      </div>
+      {reading && <p className="note" style={{ margin: 0, color: "var(--brand)" }}>{reading}</p>}
       <div className="row">
         <label><input type="radio" checked={type === "expense"} onChange={() => { setType("expense"); setF({ ...f, category: "" }); }} /> Expense (money out)</label>
         <label><input type="radio" checked={type === "income"} onChange={() => { setType("income"); setF({ ...f, category: "" }); }} /> Income (money in)</label>
@@ -94,4 +123,23 @@ async function uploadReceipt(clientId: string, entryId: string, file: File): Pro
   if (error) return error.message;
   const done = await post({ step: "done", clientId, entryId, path: start.path });
   return done.ok ? "" : done.error || "couldn't attach it";
+}
+
+/** Turns a phone photo into a JPEG no bigger than 1600 pixels, so it uploads fast and any browser can show it. */
+async function shrink(file: File): Promise<File> {
+  const bmp = await createImageBitmap(file);
+  const scale = Math.min(1, 1600 / Math.max(bmp.width, bmp.height));
+  const canvas = document.createElement("canvas");
+  canvas.width = Math.round(bmp.width * scale); canvas.height = Math.round(bmp.height * scale);
+  canvas.getContext("2d")!.drawImage(bmp, 0, 0, canvas.width, canvas.height);
+  const blob: Blob = await new Promise((ok, no) => canvas.toBlob((b) => (b ? ok(b) : no(new Error("encode"))), "image/jpeg", 0.85));
+  return new File([blob], "receipt.jpg", { type: "image/jpeg" });
+}
+function toBase64(file: File): Promise<string> {
+  return new Promise((ok, no) => {
+    const r = new FileReader();
+    r.onload = () => ok(String(r.result).split(",")[1] ?? "");
+    r.onerror = () => no(r.error);
+    r.readAsDataURL(file);
+  });
 }
