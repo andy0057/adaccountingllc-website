@@ -4,7 +4,7 @@ import { useRouter } from "next/navigation";
 
 export type Change = {
   id: number; at: string; who: string; business: string; action: string;
-  before: Record<string, unknown> | null; after: Record<string, unknown> | null; reviewed: boolean;
+  before: Record<string, unknown> | null; after: Record<string, unknown> | null; reviewed: boolean; collection?: string;
 };
 
 const LABELS: [string, string][] = [
@@ -18,7 +18,7 @@ function val(k: string, v: unknown) {
   return String(v);
 }
 
-function Diff({ c }: { c: Change }) {
+export function Diff({ c }: { c: Change }) {
   if (c.action === "add") {
     const a = c.after ?? {};
     return <span>{LABELS.filter(([k]) => a[k] != null && a[k] !== "").map(([k, l]) => `${l}: ${val(k, a[k])}`).join(" · ")}</span>;
