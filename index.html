@@ -71,6 +71,8 @@ section{padding:64px 0}
 .rows{list-style:none;padding:0;margin:18px 0;display:grid;gap:8px}
 .rows li{display:flex;justify-content:space-between;gap:12px;border-bottom:1px solid color-mix(in srgb,var(--ink) 10%,transparent);padding-bottom:6px}
 .rows li b{font-variant-numeric:tabular-nums}
+.cal{background:#fff;border-radius:16px;overflow:hidden;border:1px solid color-mix(in srgb,var(--ink) 15%,transparent)}
+.cal iframe{display:block;width:100%;height:680px;border:0}
 .disc{font-size:13px;color:var(--soft);margin-top:14px}
 footer{background:var(--deep);color:#9fc0cc;padding:32px 0;font-size:14px}
 footer .wrap{display:flex;gap:16px;flex-wrap:wrap;justify-content:space-between}
@@ -79,7 +81,7 @@ footer .wrap{display:flex;gap:16px;flex-wrap:wrap;justify-content:space-between}
 <body>
 <header><div class="wrap">
   <a class="logo" href="#top" aria-label="AD Accounting LLC home"><img src="logo.png" alt=""><span>AD Accounting LLC</span></a>
-  <nav><a href="#services">Services</a><a href="#upload">Upload documents</a><a href="#estimator">Tax estimator</a><a href="#contact">Contact</a><a href="#login">Client login</a></nav>
+  <nav><a href="#services">Services</a><a href="#upload">Upload documents</a><a href="#estimator">Tax estimator</a><a href="#book">Book appointment</a><a href="#contact">Contact</a><a href="#login">Client login</a></nav>
 </div></header>
 
 <main id="top">
@@ -89,7 +91,7 @@ footer .wrap{display:flex;gap:16px;flex-wrap:wrap;justify-content:space-between}
     <p class="lead">AD Accounting LLC helps individuals and small businesses file accurate tax returns, keep clean books, and understand where their money goes.</p>
     <div class="cta">
       <a class="btn hot" href="https://adaccountingllc.securefilepro.com/portal/#/login" target="_blank" rel="noopener">Upload tax documents</a>
-      <a class="btn ghost" href="#contact">Get in touch</a>
+      <a class="btn ghost" href="#book">Book an appointment</a>
     </div>
     
   </div>
@@ -167,10 +169,17 @@ footer .wrap{display:flex;gap:16px;flex-wrap:wrap;justify-content:space-between}
       <div id="lbl">Estimated refund</div>
       <div class="big" id="res">$0</div>
       <ul class="rows" id="rows"></ul>
-      <a class="btn hot" href="#contact" style="width:100%">Book an appointment for an exact figure</a>
+      <a class="btn hot" href="#book" style="width:100%">Book an appointment for an exact figure</a>
       <p class="disc"><b>Estimate only, not tax advice.</b> Uses 2026 IRS tax brackets, the standard deduction and the child tax credit. It does not include self-employment tax, itemized deductions, education or earned income credits, the new deductions for tips, overtime or seniors, state taxes, or other items that may apply to you. Your actual result may differ.</p>
     </div>
   </div>
+</div></section>
+
+<section id="book"><div class="wrap">
+  <h2>Book an appointment</h2>
+  <p>Pick a time that works for you and it goes straight onto our calendar. You'll get a confirmation email.</p>
+  <div class="cal"><iframe src="https://calendar.google.com/calendar/appointments/schedules/AcZssZ14bAzxltBnYD86anwn9t5FNQyofG1ybaSXpMqosgkf5TcssUHXjfuW3TvcgGuhimQIpg9DCww8?gv=true" title="Appointment booking calendar" loading="lazy"></iframe></div>
+  <p style="margin-top:14px"><a class="btn ghost" href="https://calendar.app.google/WMdivb4ThUKoPhEs5" target="_blank" rel="noopener">Open the booking page in a new tab</a></p>
 </div></section>
 
 <section id="contact" class="band" style="background:var(--card);color:var(--ink)"><div class="wrap">
