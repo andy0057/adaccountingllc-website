@@ -1,7 +1,6 @@
 import { redirect } from "next/navigation";
 import { currentViewer, serviceClient } from "@/lib/supabase/server";
-import { realDataAllowed } from "@/lib/guard";
-import { offeredYears } from "@/lib/returns";
+import { offeredYears, returnsLive } from "@/lib/returns";
 import Header from "@/components/Header";
 import ReturnsAdmin, { type ReturnClient, type RequestRow } from "@/components/ReturnsAdmin";
 
@@ -30,7 +29,7 @@ export default async function ReturnsPage() {
       <Header email={viewer.email} isAdmin />
       <main className="wrap stack">
         <div className="row"><h1 style={{ flex: 1 }}>Tax return copies</h1><a className="btn small" href="/admin">Back to Admin</a></div>
-        {!realDataAllowed() && <div className="banner">Test mode: you can only add clients whose email is one of your test addresses, and returns only go to those addresses. Real clients stay off until you approve go-live.</div>}
+        {!returnsLive() && <div className="banner">Test mode: you can only add clients whose email is one of your test addresses, and returns only go to those addresses. Real clients stay off until you approve go-live.</div>}
         {!process.env.TURNSTILE_SECRET_KEY && <div className="banner">The &quot;I&apos;m not a robot&quot; check isn&apos;t set up yet (TURNSTILE_SECRET_KEY in Vercel). Set it up before turning the page on for real clients.</div>}
         {error
           ? <div className="banner">This isn&apos;t switched on in the database yet. Run 005_tax_returns.sql in Supabase (SQL Editor), then reload.</div>

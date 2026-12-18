@@ -18,8 +18,10 @@ export const normName = (s: unknown) => String(s ?? "").toLowerCase().normalize(
 export const normZip = (s: unknown) => String(s ?? "").replace(/\D/g, "").slice(0, 5);
 export const validEmail = (s: string) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(s);
 
-/** Until go-live, returns only go to your own test addresses (PORTAL_TEST_EMAILS). */
-export const returnEmailAllowed = (email: string) => realDataAllowed() || testEmails().includes(normEmail(email));
+/** Return copies have their own go-live switch (RETURNS_ALLOW_REAL_DATA=true in Vercel), separate from the
+ *  portal's books. Until then, returns only go to your own test addresses (PORTAL_TEST_EMAILS). */
+export const returnsLive = () => process.env.RETURNS_ALLOW_REAL_DATA === "true" || realDataAllowed();
+export const returnEmailAllowed = (email: string) => returnsLive() || testEmails().includes(normEmail(email));
 
 /** A real PDF that needs a password to open. Drake's locked PDFs carry an /Encrypt entry. */
 export function isLockedPdf(bytes: Uint8Array): { ok: boolean; reason?: string } {

@@ -44,4 +44,4 @@ See `.env.example`.
 - Database: `supabase/005_tax_returns.sql` (tables + private `returns` bucket).
 - Settings: `TURNSTILE_SECRET_KEY` (robot check; the site key goes in
   `request-return.html`), optional `RETURNS_FROM`, `RETURNS_REPLY_TO`.
-- Test mode applies: until go-live only `PORTAL_TEST_EMAILS` can be added or emailed.
+- Test mode: until `RETURNS_ALLOW_REAL_DATA=true` (its own switch, separate from the books) only `PORTAL_TEST_EMAILS` can be added or emailed.
