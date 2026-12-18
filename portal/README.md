@@ -29,3 +29,19 @@ in the same format as the real bundle.
 ## Settings (Vercel environment variables)
 
 See `.env.example`.
+
+## Tax return copies (website request page)
+
+- Public page `request-return.html` on the main website posts to
+  `app/api/return-request/route.ts`. It needs email + last name + ZIP + tax
+  year to match a row in `return_clients`; the locked PDF is emailed only to
+  the email on file. Every answer is the same, after the same wait.
+- Limits: 5 tries per internet address per hour (an alert email on the 6th),
+  1 email per client per year per day, 3 per client per week.
+- Admin > Returns (`app/admin/returns`) adds clients, edits emails on file,
+  uploads Drake-locked PDFs (unlocked PDFs are refused), shows the request log
+  and has the on/off switch (off by default).
+- Database: `supabase/005_tax_returns.sql` (tables + private `returns` bucket).
+- Settings: `TURNSTILE_SECRET_KEY` (robot check; the site key goes in
+  `request-return.html`), optional `RETURNS_FROM`, `RETURNS_REPLY_TO`.
+- Test mode applies: until go-live only `PORTAL_TEST_EMAILS` can be added or emailed.

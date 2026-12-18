@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Request a Copy of Your Tax Return | AD Accounting LLC</title>
+<meta name="description" content="Clients of AD Accounting LLC can request a secure copy of a past tax return, sent to the email we have on file.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600&family=Space+Grotesk:wght@500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<header><div class="wrap">
+  <a class="logo" href="/" aria-label="AD Accounting LLC home"><img src="/logo.png" alt=""><span>AD Accounting LLC</span></a>
+  <nav><a href="/#services">Services</a><a href="/#upload">Upload documents</a><a href="/estimator">Tax estimator</a><a href="/book">Book appointment</a><a href="/request-return" aria-current="page">Return copy</a><a href="/#contact">Contact</a><a href="/#login">Client login</a></nav>
+</div></header>
+
+<main>
+<section class="page"><div class="wrap">
+  <h1>Request a copy of your tax return</h1>
+  <p>For clients of AD Accounting LLC. Fill in the form and we'll email a locked PDF copy to the email address we have on file for you. The email explains how to open it.</p>
+
+  <form class="login" id="req" novalidate>
+    <label for="email">Email address</label>
+    <input id="email" name="email" type="email" autocomplete="email" required>
+    <label for="last">Last name (as on your return)</label>
+    <input id="last" name="last" autocomplete="family-name" required>
+    <label for="zip">ZIP code</label>
+    <input id="zip" name="zip" inputmode="numeric" autocomplete="postal-code" maxlength="10" required>
+    <label for="year">Tax year</label>
+    <select id="year" name="year" required></select>
+    <div id="robot" style="margin-top:16px"></div>
+    <p style="margin:18px 0 0"><button class="btn hot" id="go" type="submit">Send my copy</button></p>
+    <p id="out" role="status" aria-live="polite" style="margin:16px 0 0"></p>
+    <p class="sample" style="font-size:14px">We only ever send to the email address already on file. If yours has changed, or you need an older year, call us at <a href="tel:+16063039091">(606) 303-9091</a>.</p>
+  </form>
+</div></section>
+</main>
+
+<footer><div class="wrap">
+  <span>© 2026 AD Accounting LLC</span>
+  <span>2508 Dry Ridge Rd, Liberty, KY 42539 · (606) 303-9091 · Fax (606) 669-2383</span>
+</div></footer>
+
+<script>
+{
+// Cloudflare Turnstile ("I'm not a robot"). Paste the site key here once it's set up.
+const TURNSTILE_SITE_KEY = "";
+const API = "https://portal.adaccountingllc.com/api/return-request";
+
+const y = new Date().getFullYear();
+const sel = document.getElementById("year");
+for (const t of [y - 1, y - 2, y - 3]) sel.add(new Option(t, t));
+
+let token = "";
+if (TURNSTILE_SITE_KEY) {
+  window.onTurnstile = () => turnstile.render("#robot", { sitekey: TURNSTILE_SITE_KEY, callback: (t) => { token = t; }, "expired-callback": () => { token = ""; } });
+  const s = document.createElement("script");
+  s.src = "https://challenges.cloudflare.com/turnstile/v0/api.js?onload=onTurnstile&render=explicit";
+  s.async = true; document.head.appendChild(s);
+}
+
+const form = document.getElementById("req"), out = document.getElementById("out"), go = document.getElementById("go");
+form.addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const email = form.email.value.trim(), lastName = form.last.value.trim(), zip = form.zip.value.replace(/\D/g, "").slice(0, 5), year = Number(sel.value);
+  if (!email.includes("@") || !lastName || zip.length !== 5) { out.textContent = "Please fill in your email, last name and 5-digit ZIP code."; return; }
+  if (TURNSTILE_SITE_KEY && !token) { out.textContent = "Please tick the \"I'm not a robot\" box."; return; }
+  go.disabled = true; out.textContent = "Sending…";
+  try {
+    const r = await fetch(API, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ email, lastName, zip, year, token }) });
+    const j = await r.json();
+    out.textContent = j.message || j.error || "Something went wrong. Please call us at (606) 303-9091.";
+    if (j.ok) form.querySelectorAll("input,select").forEach((el) => { el.disabled = true; });
+    else go.disabled = false;
+  } catch {
+    out.textContent = "We couldn't send that just now. Please try again, or call us at (606) 303-9091.";
+    go.disabled = false;
+  }
+  if (TURNSTILE_SITE_KEY && window.turnstile) { turnstile.reset("#robot"); token = ""; }
+});
+}
+</script>
+</body>
+</html>

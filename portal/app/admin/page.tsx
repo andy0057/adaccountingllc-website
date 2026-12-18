@@ -31,7 +31,7 @@ export default async function Admin() {
     <>
       <Header email={viewer.email} isAdmin />
       <main className="wrap stack">
-        <h1>Admin</h1>
+        <div className="row"><h1 style={{ flex: 1 }}>Admin</h1><a className="btn small" href="/admin/returns">Tax return copies</a></div>
         {!realDataAllowed() && <div className="banner">Test mode: only sample books and your test email addresses are allowed. Real clients stay off until you approve go-live.</div>}
         <AdminTools
           clients={(clients ?? []).map((c) => ({

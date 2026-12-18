@@ -1,7 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { createServerClient } from "@supabase/ssr";
 
-const PUBLIC = ["/login", "/auth/callback", "/set-password", "/api/cron/"];
+const PUBLIC = ["/login", "/auth/callback", "/set-password", "/api/cron/", "/api/return-request"];
 
 // Runs before every page: refreshes the sign-in cookie, sends people who are
 // not signed in to /login, and sends people who haven't finished two-step

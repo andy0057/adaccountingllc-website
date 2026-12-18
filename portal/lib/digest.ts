@@ -13,7 +13,11 @@ export async function sendDailyDigest(test = false): Promise<Record<string, unkn
   const { data: changes, error } = await sb.from("book_changes").select("client_id,action,user_email").gt("at", since);
   if (error) return { error: error.message };
   const { count: unreviewed } = await sb.from("book_changes").select("id", { count: "exact", head: true }).is("reviewed_at", null);
-  if (!changes?.length && !test) return { sent: false, reason: "no changes" };
+  // Tax return copy requests from the website (table exists once 005_tax_returns.sql has run).
+  const { data: reqs } = await sb.from("return_requests").select("result").gt("at", since);
+  const reqCount = new Map<string, number>();
+  for (const r of reqs ?? []) reqCount.set(r.result, (reqCount.get(r.result) ?? 0) + 1);
+  if (!changes?.length && !reqs?.length && !test) return { sent: false, reason: "no changes" };
 
   const list = changes ?? [];
   const { data: clients } = await sb.from("clients").select("id,name").in("id", [...new Set(list.map((c) => c.client_id))]);
@@ -29,12 +33,15 @@ export async function sendDailyDigest(test = false): Promise<Record<string, unkn
     const parts = [r.add && `${r.add} added`, r.edit && `${r.edit} changed`, r.delete && `${r.delete} deleted`].filter(Boolean).join(", ");
     return { text: `${nameOf.get(id) ?? "A business"}: ${parts}`, url: `${portal}/?client=${id}` };
   });
-  const html = `${test ? "<p><b>This is a test of the portal's daily email.</b></p>" : ""}<p>Clients made changes in the portal in the last 24 hours:</p><ul>${lines.map((l) => `<li><a href="${esc(l.url)}">${esc(l.text)}</a></li>`).join("")}</ul>
-    <p>${unreviewed ?? 0} change${unreviewed === 1 ? "" : "s"} waiting for your review in total. <a href="${esc(portal)}/admin">Open the portal</a>.</p>`;
-  const text = `Clients made changes in the portal in the last 24 hours:\n${lines.map((l) => `- ${l.text}`).join("\n")}\n\n${unreviewed ?? 0} waiting for review. ${portal}/admin`;
+  const reqText = reqs?.length
+    ? `Tax return copy requests from the website: ${reqs.length} (${[...reqCount.entries()].map(([k, n]) => `${n} ${k.replace("_", " ")}`).join(", ")}).`
+    : "";
+  const html = `${test ? "<p><b>This is a test of the portal's daily email.</b></p>" : ""}${lines.length ? `<p>Clients made changes in the portal in the last 24 hours:</p><ul>${lines.map((l) => `<li><a href="${esc(l.url)}">${esc(l.text)}</a></li>`).join("")}</ul>` : "<p>No client changes in the portal in the last 24 hours.</p>"}
+    <p>${unreviewed ?? 0} change${unreviewed === 1 ? "" : "s"} waiting for your review in total. <a href="${esc(portal)}/admin">Open the portal</a>.</p>${reqText ? `<p>${esc(reqText)} <a href="${esc(portal)}/admin/returns">See the request log</a>.</p>` : ""}`;
+  const text = `${lines.length ? `Clients made changes in the portal in the last 24 hours:\n${lines.map((l) => `- ${l.text}`).join("\n")}` : "No client changes in the portal in the last 24 hours."}\n\n${unreviewed ?? 0} waiting for review. ${portal}/admin${reqText ? `\n\n${reqText} ${portal}/admin/returns` : ""}`;
   const r = await fetch("https://api.resend.com/emails", {
     method: "POST", headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
-    body: JSON.stringify({ from, to: [to], subject: (test ? "[Test] " : "") + `Client portal: ${list.length} change${list.length === 1 ? "" : "s"} today`, html, text }),
+    body: JSON.stringify({ from, to: [to], subject: (test ? "[Test] " : "") + `Client portal: ${list.length} change${list.length === 1 ? "" : "s"} today` + (reqs?.length ? `, ${reqs.length} return request${reqs.length === 1 ? "" : "s"}` : ""), html, text }),
   });
   if (!r.ok) return { error: `Email failed (${r.status}): ${(await r.text()).slice(0, 200)}` };
   return { sent: true, businesses: lines.length };
