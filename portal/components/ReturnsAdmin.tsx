@@ -57,15 +57,34 @@ export default function ReturnsAdmin({ enabled, years, clients, requests }: { en
     if (err) setMsg({ error: err }); else { setMsg({ ok: `Saved the ${uploadYear} copy for ${c.firstName} ${c.lastName}.` }); setTimeout(() => location.reload(), 800); }
   }
 
-  // Files named Last_First_YEAR.pdf (e.g. Smith_John_2025.pdf) are matched to clients by name.
+  // Matches files to clients by name. Understands Drake's own names,
+  // "2025 Tax Return Documents (John Smith - Client Copy).pdf" (and "John Smith and Jane - Client Copy"),
+  // plus Last_First_YEAR.pdf.
+  function parseName(name: string): { year: number; hits: ReturnClient[] } | null {
+    const base = name.replace(/\.pdf$/i, "").trim();
+    const drake = base.match(/^(\d{4})\b.*\((.+?)\s*-\s*Client Copy\)/i);
+    if (drake) {
+      const primary = drake[2].split(/\s+and\s+/i)[0].trim().split(/\s+/);
+      // Try every split of the words into first name / last name ("Mary Ann Van Buren").
+      const hits = new Set<ReturnClient>();
+      for (let i = 1; i < primary.length; i++) {
+        const first = key(primary.slice(0, i).join("")), last = key(primary.slice(i).join(""));
+        clients.filter((c) => key(c.lastName) === last && key(c.firstName) === first).forEach((c) => hits.add(c));
+      }
+      return { year: Number(drake[1]), hits: [...hits] };
+    }
+    const m = base.match(/^(.+?)[_ -]+(.+?)[_ -]+(\d{4})$/);
+    if (!m) return null;
+    return { year: Number(m[3]), hits: clients.filter((c) => key(c.lastName) === key(m[1]) && key(c.firstName) === key(m[2])) };
+  }
+
   async function uploadMany(files: FileList | null) {
     if (!files?.length) return;
     setBusy(true); setMsg({}); const lines: string[] = [];
     for (const f of Array.from(files)) {
-      const m = f.name.replace(/\.pdf$/i, "").match(/^(.+?)[_ -]+(.+?)[_ -]+(\d{4})$/);
-      if (!m) { lines.push(`${f.name}: name it Last_First_YEAR.pdf`); continue; }
-      const [, last, first, y] = m;
-      const hits = clients.filter((c) => key(c.lastName) === key(last) && key(c.firstName) === key(first));
+      const parsed = parseName(f.name);
+      if (!parsed) { lines.push(`${f.name}: couldn't read a name and year from this file name; upload it on the client's row instead`); continue; }
+      const { year: y, hits } = parsed;
       if (hits.length !== 1) { lines.push(`${f.name}: ${hits.length ? "more than one client with that name, upload it on their row" : "no client with that name; add them first"}`); continue; }
       const err = await uploadPdf(hits[0].id, Number(y), f);
       lines.push(`${f.name}: ${err || `saved for ${hits[0].firstName} ${hits[0].lastName}, ${y}`}`);
@@ -112,7 +131,7 @@ export default function ReturnsAdmin({ enabled, years, clients, requests }: { en
 
       <section className="panel pad stack">
         <h2>Upload many at once</h2>
-        <p className="note" style={{ margin: 0 }}>Name each locked PDF <code>Last_First_YEAR.pdf</code> (for example <code>Smith_John_2025.pdf</code>) and pick them all. Each is matched to the client with that name. PDFs that open without a password are refused.</p>
+        <p className="note" style={{ margin: 0 }}>Pick the locked PDFs just as Drake saved them, for example <code>2025 Tax Return Documents (John Smith - Client Copy).pdf</code>. Each is matched to the client with that first and last name, and the year comes from the file name. PDFs that open without a password are refused.</p>
         <input type="file" accept="application/pdf,.pdf" multiple disabled={busy} onChange={(e) => uploadMany(e.target.files)} />
         {bulk.length > 0 && <div className="stack" style={{ gap: 2 }}>{bulk.map((l, i) => <div key={i} className="note">{l}</div>)}<button className="btn small" style={{ justifySelf: "start" }} onClick={() => location.reload()}>Refresh list</button></div>}
       </section>
