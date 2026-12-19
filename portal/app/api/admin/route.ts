@@ -1,7 +1,7 @@
 import { currentViewer, serviceClient, audit } from "@/lib/supabase/server";
 import { COLLECTIONS } from "@/lib/books";
 import { sendDailyDigest } from "@/lib/digest";
-import { realDataAllowed, testEmails, isSampleKey } from "@/lib/guard";
+import { realDataAllowed, invitesAllowed, testEmails, isSampleKey } from "@/lib/guard";
 
 export const runtime = "nodejs";
 export const maxDuration = 60;
@@ -71,8 +71,8 @@ export async function POST(req: Request) {
     const email = String(body.email ?? "").trim().toLowerCase();
     const clientId = String(body.clientId ?? "");
     if (!email.includes("@") || !clientId) return json({ error: "Enter an email and pick a business." }, 400);
-    if (!realDataAllowed() && !testEmails().includes(email))
-      return json({ error: "Inviting clients is switched off until you approve go-live. Only your test email addresses can be invited for now." }, 400);
+    if (!invitesAllowed() && !testEmails().includes(email))
+      return json({ error: "Inviting real clients is still switched off. Only your test email addresses can be invited for now. Ask Claude to switch invites on when you are ready." }, 400);
     const origin = new URL(req.url).origin;
     let userId: string | undefined;
     const inv = await sb.auth.admin.inviteUserByEmail(email, { redirectTo: `${origin}/auth/callback?next=/set-password` });

@@ -1,6 +1,6 @@
 import { redirect } from "next/navigation";
 import { currentViewer, serviceClient } from "@/lib/supabase/server";
-import { realDataAllowed } from "@/lib/guard";
+import { realDataAllowed, invitesAllowed } from "@/lib/guard";
 import Header from "@/components/Header";
 import AdminTools from "@/components/AdminTools";
 import ChangesTable, { type Change } from "@/components/ChangesTable";
@@ -32,6 +32,7 @@ export default async function Admin() {
       <Header email={viewer.email} isAdmin />
       <main className="wrap stack">
         <h1>Admin</h1>
+        {realDataAllowed() && !invitesAllowed() && <div className="banner">Real books are on. Client invites are still off, so only your test email addresses can be invited.</div>}
         {!realDataAllowed() && <div className="banner">Test mode: only sample books and your test email addresses are allowed. Real clients stay off until you approve go-live.</div>}
         <AdminTools
           clients={(clients ?? []).map((c) => ({
