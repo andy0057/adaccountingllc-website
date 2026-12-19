@@ -3,6 +3,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { userClient, serviceClient, currentViewer } from "@/lib/supabase/server";
 import { realDataAllowed } from "@/lib/guard";
 import { cleanEntry, type EntryInput } from "@/lib/entry";
+import { splitOf } from "@/lib/entity";
 import { cleanTrip, cleanFuel, cleanInvoice } from "@/lib/records";
 import type { Rec } from "@/lib/books";
 
@@ -75,7 +76,7 @@ export async function POST(req: Request) {
       if ((count ?? 0) > 0) return json({ error: "This entry is linked to a materials or labor record. Please ask AD Accounting to change it." }, 400);
     }
     if (action === "delete") return (await apply("entries", id, "delete", deletion)) ? json({ ok: true }) : failed();
-    const checked = cleanEntry(body?.entry ?? body?.fields ?? {}, settings.categories, existing);
+    const checked = cleanEntry(body?.entry ?? body?.fields ?? {}, settings.categories, existing, splitOf(client));
     if (!checked.ok) return json({ error: checked.error }, 400);
     const record = { ...(existing ?? {}), id, ...checked.fields, ...stamp };
     return (await apply("entries", id, action, record)) ? json({ ok: true, id }) : failed();

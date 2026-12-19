@@ -1,6 +1,7 @@
 // Reading a client's books (as imported from the Client Books apps) and
 // turning them into totals and into plain text for the assistant.
 
+import { splitOf, entityFor, booksFor } from "./entity";
 export type Rec = Record<string, unknown> & { id: string };
 export type Collection = "entries" | "invoices" | "materials" | "labor" | "subs" | "equity" | "reserve" | "trips" | "fuel" | "places";
 export const COLLECTIONS: Collection[] = ["entries", "invoices", "materials", "labor", "subs", "equity", "reserve", "trips", "fuel", "places"];
@@ -156,8 +157,11 @@ export function bookAsText(book: Book): string {
   const c = book.client;
   const s = (c.settings ?? {}) as Record<string, unknown>;
   const lines: string[] = [];
+  const byId = new Map(book.data.entries.map((e) => [String(e.id), e]));
   lines.push(`# Books for ${c.name}`);
-  if (c.entity_type) lines.push(`Business type: ${ENTITY_LABEL[c.entity_type] ?? c.entity_type}`);
+  const sp = splitOf(c);
+  if (sp) lines.push(`Business type: ${ENTITY_LABEL[sp.before] ?? sp.before} until ${sp.date}, then ${ENTITY_LABEL[sp.after] ?? sp.after}. These are two separate sets of books for tax purposes (separate returns). The "books" column says which one each record belongs to. Never mix them unless asked for a combined figure.`);
+  else if (c.entity_type) lines.push(`Business type: ${ENTITY_LABEL[c.entity_type] ?? c.entity_type}`);
   if (c.synced_at) lines.push(`Books last updated in the portal: ${c.synced_at.slice(0, 10)}`);
   const cats = s.categories as { income?: string[]; expense?: string[] } | undefined;
   if (cats) lines.push(`Income categories: ${(cats.income ?? []).join(", ")}`, `Expense categories: ${(cats.expense ?? []).join(", ")}`);
@@ -167,9 +171,16 @@ export function bookAsText(book: Book): string {
     const rows = book.data[col];
     if (!rows.length) continue;
     const cols = COLUMNS[col];
-    lines.push("", `## ${TITLES[col]} (${rows.length} rows)`, cols.map(([, h]) => h).join("\t"));
-    for (const r of rows) lines.push(cols.map(([k]) => (k === "receiptId" && r.type === "income" ? "" : cell(k, r[k]))).join("\t"));
+    const side = sp && col !== "subs" && col !== "places";
+    lines.push("", `## ${TITLES[col]} (${rows.length} rows)`, [...cols.map(([, h]) => h), ...(side ? ["books"] : [])].join("\t"));
+    for (const r of rows) lines.push([...cols.map(([k]) => (k === "receiptId" && r.type === "income" ? "" : cell(k, r[k]))),
+      ...(side ? [ENTITY_LABEL[entityFor(sp, r, byId)] ?? entityFor(sp, r, byId)] : [])].join("\t"));
   }
-  lines.push(...totalsAsText(book));
+  if (!sp) lines.push(...totalsAsText(book));
+  else for (const v of [sp.before, sp.after]) {
+    const t = totalsAsText(booksFor(book, v));
+    t[1] = `${t[1]}: ${ENTITY_LABEL[v] ?? v} books only`;
+    lines.push(...t);
+  }
   return lines.join("\n");
 }

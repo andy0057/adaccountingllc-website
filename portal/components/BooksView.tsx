@@ -3,6 +3,7 @@ import { useMemo, useState } from "react";
 import EntryEditor from "./EntryEditor";
 import ReportsView from "./ReportsView";
 import RecordEditor, { type EditableCollection } from "./RecordEditor";
+import { splitOf, booksFor, entityFor } from "@/lib/entity";
 import { summarize, yearsIn, dollars, ENTITY_LABEL, type Book, type Collection, type Rec } from "@/lib/books";
 
 const s = (v: unknown) => (v == null ? "" : String(v));
@@ -29,7 +30,13 @@ function show(r: Rec, c: Col) {
   return s(v);
 }
 
-export default function BooksView({ book, canEdit = false }: { book: Book; canEdit?: boolean }) {
+export default function BooksView({ book: fullBook, canEdit = false }: { book: Book; canEdit?: boolean }) {
+  // Business changed type mid-year: the "Books" picker shows one side or both.
+  const split = useMemo(() => splitOf(fullBook.client), [fullBook]);
+  const [view, setView] = useState("all");
+  const book = useMemo(() => booksFor(fullBook, view), [fullBook, view]);
+  const entryById = useMemo(() => new Map(fullBook.data.entries.map((e) => [String(e.id), e])), [fullBook]);
+  const sideTag = (r: Rec) => { if (!split || view !== "all") return null; const en = entityFor(split, r, entryById); return en === split.before ? <span className="chip" title={ENTITY_LABEL[en]}>{en === "partnership" ? "Partnership" : ENTITY_LABEL[en]}</span> : null; };
   const [editing, setEditing] = useState<Rec | "new" | null>(null);
   const [photo, setPhoto] = useState<File | undefined>(undefined);
   const snap = (p?: File) => { if (!p) return; setPhoto(p); setTab("entries"); setEditing("new"); };
@@ -37,7 +44,7 @@ export default function BooksView({ book, canEdit = false }: { book: Book; canEd
   const editableColl = (c: Collection): c is EditableCollection => canEdit && (c === "trips" || c === "fuel" || c === "invoices");
   const st = book.client.settings as { trackIfta?: boolean; trackInvoices?: boolean } | undefined;
   const offered = (c: Collection) => book.data[c].length > 0 || (canEdit && ((c === "trips" || c === "fuel") ? !!st?.trackIfta : c === "invoices" ? !!st?.trackInvoices : false));
-  const years = useMemo(() => yearsIn(book), [book]);
+  const years = useMemo(() => yearsIn(fullBook), [fullBook]);
   const [year, setYear] = useState(years[0]);
   const [tab, setTab] = useState("overview");
   const [filter, setFilter] = useState("");
@@ -55,12 +62,17 @@ export default function BooksView({ book, canEdit = false }: { book: Book; canEd
         <div>
           <h1>{book.client.name}</h1>
           <p className="note" style={{ margin: 0 }}>
-            {book.client.entity_type ? ENTITY_LABEL[book.client.entity_type] + " · " : ""}
+            {split ? `${ENTITY_LABEL[split.before] ?? split.before} until ${fmtDate(split.date)}, then ${ENTITY_LABEL[split.after] ?? split.after} · ` : book.client.entity_type ? ENTITY_LABEL[book.client.entity_type] + " · " : ""}
             {book.client.synced_at ? `Updated ${fmtDate(book.client.synced_at.slice(0, 10))}` : ""}
             {book.client.is_sample ? " · Sample data" : ""}
           </p>
         </div>
         {canEdit && <label className="btn primary" style={{ marginLeft: "auto" }}>📷 Snap receipt<input type="file" accept="image/*,application/pdf" capture="environment" hidden onChange={(e) => { snap(e.target.files?.[0]); e.target.value = ""; }} /></label>}
+        {split && <select aria-label="Books" value={view} onChange={(e) => setView(e.target.value)}>
+          <option value="all">Both (combined)</option>
+          <option value={split.before}>{ENTITY_LABEL[split.before] ?? split.before} (before {fmtDate(split.date)})</option>
+          <option value={split.after}>{ENTITY_LABEL[split.after] ?? split.after} (from {fmtDate(split.date)})</option>
+        </select>}
         <select aria-label="Year" value={year} onChange={(e) => setYear(Number(e.target.value))}>
           {years.map((y) => <option key={y}>{y}</option>)}
         </select>
@@ -99,7 +111,7 @@ export default function BooksView({ book, canEdit = false }: { book: Book; canEd
           <input type="search" style={{ flex: 1 }} placeholder="Search vendor, description, category…" value={filter} onChange={(e) => setFilter(e.target.value)} />
           {canEdit && !editing && <button className="btn primary" onClick={() => { setPhoto(undefined); setEditing("new"); }}>+ Add transaction</button>}
         </div>
-        {canEdit && editing && <EntryEditor key={editing === "new" ? "new" + (photo?.lastModified ?? "") : editing.id} book={book} entry={editing === "new" ? undefined : editing} photo={editing === "new" ? photo : undefined} onClose={() => { setEditing(null); setPhoto(undefined); }} />}
+        {canEdit && editing && <EntryEditor key={editing === "new" ? "new" + (photo?.lastModified ?? "") : editing.id} book={fullBook} entry={editing === "new" ? undefined : editing} photo={editing === "new" ? photo : undefined} onClose={() => { setEditing(null); setPhoto(undefined); }} />}
         <div className="panel scroll">
           <table>
             <thead><tr><th>Date</th><th className="l">Vendor / customer</th><th className="l">Category</th><th className="l">Receipt</th><th>Amount</th>{canEdit && <th></th>}</tr></thead>
@@ -107,7 +119,7 @@ export default function BooksView({ book, canEdit = false }: { book: Book; canEd
               {entries.map((e) => <tr key={e.id}>
                 <td className="num">{fmtDate(e.date)}</td>
                 <td className="l">{s(e.party) || "—"}{e.description ? <div className="note">{s(e.description)}</div> : null}{e.addedBy || e.updatedBy ? <div className="note">{e.updatedBy ? `Changed by ${s(e.updatedBy)}` : `Added by ${s(e.addedBy)}`}</div> : null}</td>
-                <td className="l">{s(e.category)}</td>
+                <td className="l">{s(e.category)} {sideTag(e)}</td>
                 <td className="l">{e.type === "income" ? "" : e.receiptFile ? <a href={`/api/receipts?client=${book.client.id}&entry=${e.id}`} target="_blank" rel="noopener">View</a> : e.receiptId ? "Yes" : e.imported ? "Imported" : <span style={{ color: "var(--warn)" }}>Missing</span>}</td>
                 {e.type === "income" ? <td className="num pos">+{dollars(n(e.amountCents))}</td> : money(n(e.amountCents))}
                 {canEdit && <td>{e.fuelId ? <span className="note" title="Change it on the Fuel tab">fuel tab</span> : <button className="btn small" onClick={() => { setEditing(e); window.scrollTo({ top: 0, behavior: "smooth" }); }}>Edit</button>}</td>}
@@ -125,7 +137,7 @@ export default function BooksView({ book, canEdit = false }: { book: Book; canEd
         const ed = editableColl(t.coll);
         return <div key={t.coll} className="stack">
           {ed && !recEdit && <div className="row"><button className="btn primary" onClick={() => setRecEdit({ coll: t.coll as EditableCollection })}>+ Add</button></div>}
-          {ed && recEdit?.coll === t.coll && <RecordEditor key={recEdit.rec?.id ?? "new"} book={book} coll={recEdit.coll} record={recEdit.rec} onClose={() => setRecEdit(null)} />}
+          {ed && recEdit?.coll === t.coll && <RecordEditor key={recEdit.rec?.id ?? "new"} book={fullBook} coll={recEdit.coll} record={recEdit.rec} onClose={() => setRecEdit(null)} />}
           <div className="panel scroll">
           <table>
             <thead><tr>{t.cols.map((c) => <th key={c.key} className={c.kind ? "" : "l"}>{c.label}</th>)}{ed && <th></th>}</tr></thead>

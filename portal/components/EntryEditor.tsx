@@ -3,6 +3,8 @@ import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import type { Book, Rec } from "@/lib/books";
 import { browserClient } from "@/lib/supabase/browser";
+import { splitOf, entityByDate } from "@/lib/entity";
+import { ENTITY_LABEL } from "@/lib/books";
 
 const METHODS = ["Card", "Cash", "Check", "Bank transfer", "Other"];
 const s = (v: unknown) => (v == null ? "" : String(v));
@@ -18,8 +20,9 @@ export default function EntryEditor({ book, entry, photo, onClose }: { book: Boo
     category: s(entry?.category),
     party: s(entry?.party), description: s(entry?.description),
     method: s(entry?.method) || "Card", notes: s(entry?.notes),
-    hasReceipt: !!entry?.receiptId,
+    hasReceipt: !!entry?.receiptId, entity: s(entry?.entity),
   });
+  const split = splitOf(book.client);
   const [busy, setBusy] = useState(false);
   const [file, setFile] = useState<File | null>(null);
   const [reading, setReading] = useState("");
@@ -105,6 +108,10 @@ export default function EntryEditor({ book, entry, photo, onClose }: { book: Boo
         </select></label>
         <label>{type === "income" ? "Customer" : "Vendor"}<input value={f.party} onChange={set("party")} maxLength={120} /></label>
         <label>Description<input value={f.description} onChange={set("description")} maxLength={300} /></label>
+        {split && <label>Books<select value={f.entity} onChange={set("entity")}>
+          <option value="">By date ({ENTITY_LABEL[entityByDate(split, f.date)] ?? entityByDate(split, f.date)})</option>
+          {[split.before, split.after].map((k) => <option key={k} value={k}>{ENTITY_LABEL[k] ?? k}</option>)}
+        </select></label>}
         <label>Paid with<select value={f.method} onChange={set("method")}>
           {[...METHODS, ...(METHODS.includes(f.method) ? [] : [f.method])].map((m) => <option key={m}>{m}</option>)}
         </select></label>
