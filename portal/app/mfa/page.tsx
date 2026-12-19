@@ -9,6 +9,8 @@ export default function Mfa() {
   const [factorId, setFactorId] = useState("");
   const [qr, setQr] = useState("");
   const [secret, setSecret] = useState("");
+  const [uri, setUri] = useState("");
+  const [copied, setCopied] = useState(false);
   const [code, setCode] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
@@ -23,9 +25,9 @@ export default function Mfa() {
       if (verified) { setFactorId(verified.id); setReady(true); return; }
       // Clear any half-finished setup, then start a new one.
       for (const f of data.all.filter((f) => f.status !== "verified")) await sb.auth.mfa.unenroll({ factorId: f.id });
-      const en = await sb.auth.mfa.enroll({ factorType: "totp", friendlyName: "Authenticator app" });
+      const en = await sb.auth.mfa.enroll({ factorType: "totp", friendlyName: "Authenticator app", issuer: "AD Accounting" });
       if (en.error) { setError(en.error.message); return; }
-      setFactorId(en.data.id); setQr(en.data.totp.qr_code); setSecret(en.data.totp.secret); setReady(true);
+      setFactorId(en.data.id); setQr(en.data.totp.qr_code); setSecret(en.data.totp.secret); setUri(en.data.totp.uri); setReady(true);
     })();
   }, []);
 
@@ -44,12 +46,18 @@ export default function Mfa() {
       <h1 style={{ textAlign: "center" }}>{qr ? "Set up two-step sign-in" : "Enter your code"}</h1>
       {!ready && !error && <p>Loading…</p>}
       {qr && <>
-        <p className="note">To protect your financial records, the portal asks for a code from an authenticator app each time you sign in. Open your app (for example Google Authenticator or Microsoft Authenticator), add an account, and scan this code.</p>
+        <p className="note">To protect your financial records, the portal asks for a code from an authenticator app (for example Google Authenticator, Microsoft Authenticator, or the Passwords app on iPhone) each time you sign in.</p>
+        <p className="note" style={{ margin: 0 }}><b>On a computer:</b> open the app on your phone, add an account, and scan this code.</p>
         <img className="qr" src={qr} alt="QR code for your authenticator app" width={220} height={220} />
-        <p className="note">Can't scan? Enter this key in the app instead: <span className="num">{secret}</span></p>
+        <p className="note" style={{ margin: 0 }}><b>On this phone:</b> tap the button below to add the portal to your authenticator app, then come back here. If nothing happens, copy the key and paste it into the app as a new account.</p>
+        {uri && <a className="btn primary" href={uri} style={{ justifyContent: "center" }}>Open my authenticator app</a>}
+        <div className="row" style={{ justifyContent: "center", flexWrap: "wrap" }}>
+          <span className="num" style={{ wordBreak: "break-all", userSelect: "all" }}>{secret.replace(/(.{4})/g, "$1 ").trim()}</span>
+          <button type="button" className="btn small" onClick={async () => { try { await navigator.clipboard.writeText(secret); setCopied(true); } catch { setCopied(false); } }}>{copied ? "Copied" : "Copy key"}</button>
+        </div>
       </>}
-      {ready && <label className="field"><span>6-digit code from your app</span>
-        <input inputMode="numeric" autoComplete="one-time-code" maxLength={8} value={code} onChange={(e) => setCode(e.target.value)} required autoFocus /></label>}
+      {ready && <label className="field"><span>6-digit code from your app{!qr ? " (codes change every 30 seconds)" : ""}</span>
+        <input inputMode="numeric" pattern="[0-9 ]*" autoComplete="one-time-code" name="one-time-code" maxLength={8} value={code} onChange={(e) => setCode(e.target.value)} required autoFocus /></label>}
       {error && <p className="error">{error}</p>}
       {ready && <button className="btn primary" disabled={busy} style={{ justifyContent: "center" }}>{busy ? "Checking…" : "Continue"}</button>}
       <button className="btn small" type="button" onClick={signOut} style={{ justifySelf: "center" }}>Sign out</button>
